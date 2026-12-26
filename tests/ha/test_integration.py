@@ -30,7 +30,8 @@ async def test_configure_reload_remove(hass, language):
     form = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert form["type"] is FlowResultType.FORM
     translations = await async_get_translations(hass, language, "config", {DOMAIN})
-    assert translations[f"component.{DOMAIN}.config.step.user.description"]
+    description = translations[f"component.{DOMAIN}.config.step.user.description"]
+    assert description.startswith("Créer" if language == "fr" else "Create")
     result = await hass.config_entries.flow.async_configure(form["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -38,7 +39,8 @@ async def test_configure_reload_remove(hass, language):
     assert entry.state is ConfigEntryState.LOADED
     duplicate = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert duplicate["type"] is FlowResultType.ABORT
-    assert duplicate["reason"] == "already_configured"
+    # The manifest's singleton guard runs before the integration's flow.
+    assert duplicate["reason"] == "single_instance_allowed"
     old_store = entry.runtime_data
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert entry.runtime_data is not old_store
@@ -136,6 +138,9 @@ async def test_shutdown_closes_store(hass):
 async def test_action_translations(hass, language):
     await setup(hass)
     translations = await async_get_translations(hass, language, "services", {DOMAIN})
+    assert translations[f"component.{DOMAIN}.services.create_profile.name"] == (
+        "Créer un profil" if language == "fr" else "Create a profile"
+    )
     for service in SERVICES:
         assert translations[f"component.{DOMAIN}.services.{service}.name"]
         assert translations[f"component.{DOMAIN}.services.{service}.description"]

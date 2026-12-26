@@ -1,0 +1,11 @@
+*.db*
+*.sqlite*
+*.csv
+*.log
+*.tar*
+.env*
+secrets.yaml
+.storage/
+.venv/
+__pycache__/
+.pytest_cache/

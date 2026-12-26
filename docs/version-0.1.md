@@ -60,7 +60,7 @@ La suite de stockage seule peut fonctionner sous Windows sans charger HA : `PYTE
 
 - Local : Python 3.14.2, SQLite 3.50.4, Windows, 19 tests SQLite et métadonnées réussis, avec deux avertissements asyncio attendus sans greffons.
 - Suite HA locale : démarrage bloqué par l’absence du module Linux `fcntl` sous Windows. Les dépendances installées sont compatibles selon `uv pip check`.
-- CI Linux : résultats à compléter après la première exécution sur la branche de travail.
+- CI Ubuntu 24.04, Python 3.14.2 et HA 2026.10.4 : **30 tests réussis**, vérification des dépendances, analyse Ruff et formatage réussis. [Exécution de référence](https://github.com/CastorAlex/ha-family-tracker/actions/runs/51885084457), commit `b8140799283c17bb3e79a5402317489ad093e632`.
 - Aucun essai sur la production. Aucun test visuel de navigateur ou de téléphone réalisé.
 
 ## Limites avant toute utilisation réelle

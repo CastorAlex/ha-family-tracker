@@ -31,7 +31,7 @@ async def test_configure_reload_remove(hass, language):
     assert form["type"] is FlowResultType.FORM
     translations = await async_get_translations(hass, language, "config", {DOMAIN})
     description = translations[f"component.{DOMAIN}.config.step.user.description"]
-    assert description.startswith("Créer" if language == "fr" else "Create")
+    assert description.startswith("CrÃ©er" if language == "fr" else "Create")
     result = await hass.config_entries.flow.async_configure(form["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -101,6 +101,11 @@ async def test_actions_deny_unauthorized(hass, hass_read_only_user, identity):
         ("rename_profile", {"profile_id": "missing", "label": "Synthetic"}),
         ("archive_profile", {"profile_id": "missing"}),
         ("list_profiles", {}),
+        ("start_activity", dict(profile_id="a", kind="movements", request_id="1")),
+        ("stop_activity", dict(profile_id="a", session_id="s", request_id="2")),
+        ("add_movement", dict(profile_id="a", session_id="s", request_id="3")),
+        ("undo_movement", dict(profile_id="a", session_id="s", request_id="4")),
+        ("get_history", dict(profile_id="a", kind="contraction")),
     ):
         with pytest.raises(ServiceValidationError) as err:
             await hass.services.async_call(
@@ -139,8 +144,36 @@ async def test_action_translations(hass, language):
     await setup(hass)
     translations = await async_get_translations(hass, language, "services", {DOMAIN})
     assert translations[f"component.{DOMAIN}.services.create_profile.name"] == (
-        "Créer un profil" if language == "fr" else "Create a profile"
+        "CrÃ©er un profil" if language == "fr" else "Create a profile"
     )
     for service in SERVICES:
         assert translations[f"component.{DOMAIN}.services.{service}.name"]
         assert translations[f"component.{DOMAIN}.services.{service}.description"]
+
+
+async def test_open_session_reload(hass, hass_admin_user):
+    entry = await setup(hass)
+
+    async def call(name, **data):
+        return await hass.services.async_call(
+            DOMAIN,
+            name,
+            data,
+            blocking=True,
+            return_response=True,
+            context=Context(user_id=hass_admin_user.id),
+        )
+
+    pid = (await call("create_profile", label="Fiction"))["profile"]["id"]
+    args = dict(profile_id=pid, kind="movements")
+    started = await call("start_activity", **args, request_id="start")
+    session = dict(profile_id=pid, session_id=started["session"]["id"])
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert await call("start_activity", **args, request_id="start") == started
+    await call("add_movement", **session, request_id="add")
+    assert (await call("get_history", **args))["sessions"][0]["count"] == 1
+    await call("undo_movement", **session, request_id="undo")
+    assert (await call("stop_activity", **session, request_id="stop"))["session"]["count"] == 0
+    with pytest.raises(ServiceValidationError) as exc:
+        await call("add_movement", **session, request_id="late")
+    assert exc.value.translation_key == "not_open"

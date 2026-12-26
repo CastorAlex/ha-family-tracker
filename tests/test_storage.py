@@ -71,7 +71,7 @@ def test_missing_and_archived_profile(store):
         store.execute("rename_profile", {"profile_id": profile["id"], "label": "Fictif 2"})
 
 
-@pytest.mark.parametrize("version", [0, 2, 999])
+@pytest.mark.parametrize("version", [0, 3, 999])
 def test_unknown_schema_unchanged(tmp_path, version):
     path = tmp_path / "db.sqlite3"
     with sqlite3.connect(path) as db:
@@ -117,6 +117,10 @@ def test_write_failure_rolls_back_and_does_not_leak_details(store):
     assert str(error.value) == "storage_error"
     assert store.execute("list_profiles")["profiles"] == [original]
     store.close()
+    with pytest.raises(StorageError, match="invalid_database"):
+        store.open()
+    with sqlite3.connect(store.path) as db:
+        db.execute("DROP TRIGGER fail_update")
     store.open()
     assert store.execute("list_profiles")["profiles"] == [original]
 
@@ -145,6 +149,10 @@ def test_deleted_database_is_not_recreated(store):
     with pytest.raises(StorageError):
         store.execute("list_profiles")
     assert not store.path.exists()
+    store.close()
+    with pytest.raises(StorageError, match="invalid_database"):
+        store.open()
+    assert not store.path.exists()
 
 
 def test_translation_keys_and_versions():
@@ -153,8 +161,188 @@ def test_translation_keys_and_versions():
     assert en == json.loads((PACKAGE / "strings.json").read_text(encoding="utf-8"))
     assert en["services"].keys() == fr["services"].keys()
     assert en["exceptions"].keys() == fr["exceptions"].keys()
-    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "0.1.0"
+    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "0.2.0"
     for language in (en, fr):
         assert language["config"]["step"]["user"]["description"]
         for service in language["services"].values():
             assert service["name"] and service["description"]
+
+
+def legacy(path):
+    from contextlib import closing
+
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(
+            "CREATE TABLE profiles (id TEXT PRIMARY KEY NOT NULL, "
+            "label TEXT NOT NULL CHECK(length(label) BETWEEN 1 AND 80), archived_at TEXT)"
+        )
+        db.execute(
+            "INSERT INTO profiles VALUES ('a','Fiction A',NULL),"
+            "('b','Fiction B','2025-01-01T00:00:00+00:00')"
+        )
+        db.execute("PRAGMA user_version=1")
+
+
+def test_migration_and_restore(tmp_path):
+    from contextlib import closing
+
+    path = tmp_path / "test.sqlite3"
+    legacy(path)
+    store = ProfileStore(path)
+    store.open()
+    profiles = store.execute("list_profiles")["profiles"]
+    assert [p["id"] for p in profiles] == ["a", "b"] and profiles[1]["archived_at"]
+    store.close()
+    store.open()
+    store.close()
+    (backup,) = tmp_path.glob("*.bak")
+    with (
+        closing(sqlite3.connect(backup)) as src,
+        closing(sqlite3.connect(tmp_path / "restored.sqlite3")) as restored,
+    ):
+        src.backup(restored)
+        assert restored.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert restored.execute("SELECT * FROM profiles").fetchall() == [
+            tuple(p.values()) for p in profiles
+        ]
+        assert not restored.execute("SELECT 1 FROM sqlite_master WHERE name='sessions'").fetchone()
+
+
+@pytest.mark.parametrize("failure", ["copy", "ddl", "restore"])
+def test_migration_rollback(tmp_path, failure):
+    path = tmp_path / "test.sqlite3"
+    legacy(path)
+    before = path.read_bytes()
+    schema = sys.modules["storage_under_test.schema"]
+    if failure == "copy":
+        ctx = patch.object(schema, "snapshot", side_effect=OSError)
+    elif failure == "ddl":
+        ctx = patch.object(schema, "DDL", (*schema.DDL, "INVALID SQL"))
+    else:
+
+        def fail_restore(db, version):
+            if db.execute("PRAGMA database_list").fetchone()[2] == "":
+                raise StorageError("invalid_database")
+
+        ctx = patch.object(schema, "validate", side_effect=fail_restore)
+    with ctx, pytest.raises(StorageError):
+        ProfileStore(path).open()
+    assert path.read_bytes() == before
+
+
+def at(seconds):
+    from datetime import UTC, datetime, timedelta
+
+    return (datetime(2025, 1, 1, 10, tzinfo=UTC) + timedelta(seconds=seconds)).isoformat()
+
+
+@pytest.fixture
+def activity(store):
+    pid = store.execute("create_profile", {"label": "Fiction"})["profile"]["id"]
+
+    def call(action, **data):
+        return store.execute(action, {"profile_id": pid, **data})
+
+    return call
+
+
+def test_intervals(activity, store):
+    for i, t in enumerate([0, 60, 180, 360, 600, 900, 1260]):
+        row = activity("start_activity", kind="contraction", request_id=f"s{i}", at=at(t))[
+            "session"
+        ]
+        assert row["sample_size"] == min(i, 5)
+        if i == 0:
+            assert row["average_seconds"] is None
+        activity("stop_activity", session_id=row["id"], at=at(t + 45), request_id=f"e{i}")
+    store.close()
+    store.open()
+    with patch.object(module.activities, "datetime", wraps=module.activities.datetime) as clock:
+        clock.now.return_value = module.activities.datetime.fromisoformat(at(1560))
+        history = activity("get_history", kind="contraction", limit=1)
+    last = history["sessions"][0]
+    assert last["duration_seconds"] == 45 and last["since_start_seconds"] == 300
+    assert last["interval_seconds"] == 360 and last["average_seconds"] == 240
+    assert history["next_offset"] == 1
+    assert len(activity("get_history", kind="contraction", offset=1)["sessions"]) == 6
+
+
+def test_movements(activity, store):
+    sid = activity("start_activity", kind="movements", request_id="start", at=at(0))["session"][
+        "id"
+    ]
+    with pytest.raises(StorageError, match="no_movement"):
+        activity("undo_movement", session_id=sid, request_id="empty")
+    for t in range(1, 4):
+        activity("add_movement", session_id=sid, at=at(t), request_id=str(t))
+    undo = activity("undo_movement", session_id=sid, request_id="undo")
+    store.close()
+    store.open()
+    assert activity("undo_movement", session_id=sid, request_id="undo") == undo
+    assert activity("get_history", kind="movements")["sessions"][0]["end_utc"] is None
+    with pytest.raises(StorageError, match="invalid_time"):
+        activity("stop_activity", session_id=sid, request_id="early", at=at(1))
+    activity("stop_activity", session_id=sid, request_id="done", at=at(4))
+    store.close()
+    store.open()
+    row = activity("get_history", kind="movements")["sessions"][0]
+    assert row["duration_seconds"] == 4 and row["count"] == 2
+    assert row["movements_utc"] == [at(t).replace("+", ".000000+") for t in (1, 2)]
+    with pytest.raises(StorageError, match="not_open"):
+        activity("add_movement", session_id=sid, request_id="late")
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_concurrent_starts(activity, same):
+    def start(n):
+        try:
+            return activity(
+                "start_activity", kind="contraction", request_id="same" if same else str(n)
+            )["session"]["id"]
+        except StorageError as e:
+            assert e.code == "already_open"
+            return None
+
+    with ThreadPoolExecutor(8) as pool:
+        ids = list(pool.map(start, range(8)))
+    assert ids.count(None) == (0 if same else 7)
+    assert len(set(ids) - {None}) == 1
+    assert len(activity("get_history", kind="contraction")["sessions"]) == 1
+
+
+def test_isolation_and_archive(activity, store):
+    other = store.execute("create_profile", {"label": "Fiction B"})["profile"]["id"]
+    row = activity("start_activity", kind="contraction", request_id="a", at=at(0))["session"]
+    assert not activity("get_history", profile_id=other, kind="contraction")["sessions"]
+    for action, kwargs, error in [
+        ("archive_profile", {}, "already_open"),
+        ("start_activity", dict(request_id="a", kind="movements"), "request_conflict"),
+        ("add_movement", dict(request_id="b", session_id=row["id"]), "invalid_kind"),
+        ("stop_activity", dict(request_id="c", session_id=row["id"], profile_id=other), "not_open"),
+        ("stop_activity", dict(request_id="d", session_id=row["id"], at=at(-1)), "invalid_time"),
+    ]:
+        with pytest.raises(StorageError, match=error):
+            activity(action, **kwargs)
+    activity("stop_activity", session_id=row["id"], request_id="end", at=at(45))
+    activity("archive_profile")
+    assert activity("get_history", kind="contraction")["sessions"][0]["id"] == row["id"]
+    with pytest.raises(StorageError, match="profile_archived"):
+        activity("start_activity", kind="movements", request_id="new")
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"at": "bad"},
+        {"at": "2025-01-01"},
+        {"at": "9999-01-01T00:00Z"},
+        {"kind": "bad"},
+        {"request_id": " "},
+    ],
+)
+def test_invalid_commands(activity, invalid):
+    with pytest.raises(StorageError):
+        activity("start_activity", **({"kind": "contraction", "request_id": "req"} | invalid))
+    assert not activity("get_history", kind="contraction")["sessions"]
+    with pytest.raises(StorageError, match="invalid_page"):
+        activity("get_history", kind="movements", limit=-1)

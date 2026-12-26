@@ -1,4 +1,4 @@
-"""Family Tracker 0.1: configuration, dedicated storage and profiles only."""
+"""Family Tracker 0.2."""
 
 from pathlib import Path
 
@@ -37,7 +37,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 translation_domain=DOMAIN, translation_key=err.code
             ) from None
 
+    profile = {probatio.Required("profile_id"): str}
+    write = {**profile, probatio.Required("request_id"): str}
+    session = {**write, probatio.Required("session_id"): str}
+    timestamp = {probatio.Optional("at"): str}
     schemas = {
+        "start_activity": {**write, probatio.Required("kind"): str, **timestamp},
+        "stop_activity": {**session, **timestamp},
+        "add_movement": {**session, **timestamp},
+        "undo_movement": session,
+        "get_history": {
+            **profile,
+            probatio.Required("kind"): str,
+            probatio.Optional("limit"): int,
+            probatio.Optional("offset"): int,
+        },
         "create_profile": {probatio.Required("label"): str},
         "rename_profile": {probatio.Required("profile_id"): str, probatio.Required("label"): str},
         "archive_profile": {probatio.Required("profile_id"): str},

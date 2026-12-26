@@ -32,3 +32,96 @@ archive_profile:
 list_profiles:
   name: List profiles
   description: Return all profiles, including archived profiles.
+
+start_activity:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    kind:
+      required: true
+      selector:
+        select:
+          options: [contraction, movements]
+    request_id:
+      required: true
+      selector:
+        text:
+    at:
+      selector:
+        text:
+
+stop_activity:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    session_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    at:
+      selector:
+        text:
+
+add_movement:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    session_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    at:
+      selector:
+        text:
+
+undo_movement:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    session_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+
+get_history:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    kind:
+      required: true
+      selector:
+        select:
+          options: [contraction, movements]
+    limit:
+      selector:
+        number:
+          mode: box
+          min: 1
+          max: 100
+    offset:
+      selector:
+        number:
+          mode: box
+          min: 0

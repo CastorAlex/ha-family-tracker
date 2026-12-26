@@ -1,0 +1,12 @@
+{
+  "domain": "family_tracker",
+  "name": "Family Tracker",
+  "codeowners": ["@CastorAlex"],
+  "config_flow": true,
+  "documentation": "https://github.com/CastorAlex/ha-family-tracker",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

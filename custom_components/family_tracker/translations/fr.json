@@ -1,0 +1,84 @@
+{
+  "title": "Family Tracker",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Family Tracker",
+        "description": "Créer un journal local pour le foyer. Version 0.1 : profils fictifs seulement. Gérez les profils avec les actions Family Tracker dans les outils de développement."
+      }
+    },
+    "abort": {
+      "already_configured": "Un foyer est déjà configuré."
+    }
+  },
+  "services": {
+    "create_profile": {
+      "name": "Créer un profil",
+      "description": "Créer un profil fictif et retourner son identifiant stable.",
+      "fields": {
+        "label": {
+          "name": "Nom du profil",
+          "description": "Nom fictif de 1 à 80 caractères."
+        }
+      }
+    },
+    "rename_profile": {
+      "name": "Renommer un profil",
+      "description": "Modifier le nom d’un profil actif sans changer son identifiant.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "label": {
+          "name": "Nom du profil",
+          "description": "Nom fictif de 1 à 80 caractères."
+        }
+      }
+    },
+    "archive_profile": {
+      "name": "Archiver un profil",
+      "description": "Archiver un profil en conservant son identifiant et son historique.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        }
+      }
+    },
+    "list_profiles": {
+      "name": "Lister les profils",
+      "description": "Retourner tous les profils, y compris les profils archivés.",
+      "fields": {}
+    }
+  },
+  "exceptions": {
+    "storage_error": {
+      "message": "Impossible d’accéder à la base. Aucune donnée n’a été remplacée."
+    },
+    "invalid_database": {
+      "message": "La base est vide, endommagée ou incompatible. Restaurez une copie vérifiée."
+    },
+    "unsupported_schema": {
+      "message": "Version de base non prise en charge. Utilisez la version correspondante de l’intégration."
+    },
+    "invalid_label": {
+      "message": "Entrez un nom de 1 à 80 caractères."
+    },
+    "profile_not_found": {
+      "message": "Profil introuvable."
+    },
+    "profile_archived": {
+      "message": "Un profil archivé ne peut pas être renommé."
+    },
+    "invalid_action": {
+      "message": "Action inconnue."
+    },
+    "not_loaded": {
+      "message": "Family Tracker n’est pas chargé."
+    },
+    "admin_required": {
+      "message": "Un administrateur actif doit exécuter cette action."
+    }
+  }
+}

@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Create a local household journal. Version 0.1: synthetic profiles only. Manage profiles using Family Tracker actions in Developer tools."
+        "description": "Create a local household journal. Version 0.2 for fictional profiles and activities only."
       }
     },
     "abort": {
@@ -50,6 +50,112 @@
       "name": "List profiles",
       "description": "Return all profiles, including archived profiles.",
       "fields": {}
+    },
+    "start_activity": {
+      "name": "Start an activity",
+      "description": "Start a contraction or movement session.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "kind": {
+          "name": "Activity",
+          "description": "contraction or movements"
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
+    },
+    "stop_activity": {
+      "name": "End an activity",
+      "description": "Close an open session and return its duration.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "session_id": {
+          "name": "Session ID",
+          "description": "Use session.id returned at start."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
+    },
+    "add_movement": {
+      "name": "Add a movement",
+      "description": "Record one movement in the open session.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "session_id": {
+          "name": "Session ID",
+          "description": "Use session.id returned at start."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
+    },
+    "undo_movement": {
+      "name": "Undo the last movement",
+      "description": "Remove the latest movement from an open session.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "session_id": {
+          "name": "Session ID",
+          "description": "Use session.id returned at start."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        }
+      }
+    },
+    "get_history": {
+      "name": "Read activity history",
+      "description": "List sessions starting with the most recent, including open sessions.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "kind": {
+          "name": "Activity",
+          "description": "contraction or movements"
+        },
+        "limit": {
+          "name": "Page size",
+          "description": "1 to 100, default 25."
+        },
+        "offset": {
+          "name": "Offset",
+          "description": "Number of sessions to skip."
+        }
+      }
     }
   },
   "exceptions": {
@@ -69,7 +175,7 @@
       "message": "Profile not found."
     },
     "profile_archived": {
-      "message": "An archived profile cannot be renamed."
+      "message": "This profile is archived."
     },
     "invalid_action": {
       "message": "Unknown action."
@@ -79,6 +185,30 @@
     },
     "admin_required": {
       "message": "An active administrator must run this action."
+    },
+    "invalid_time": {
+      "message": "Check the time zone, order and date. Future times are not allowed."
+    },
+    "invalid_kind": {
+      "message": "Choose contraction or movements and check the session type."
+    },
+    "invalid_page": {
+      "message": "Check the page size and offset."
+    },
+    "invalid_request": {
+      "message": "Enter a request ID of 1 to 100 characters."
+    },
+    "request_conflict": {
+      "message": "This request ID is already in use."
+    },
+    "already_open": {
+      "message": "End the open activity first."
+    },
+    "not_open": {
+      "message": "No matching open session for this profile."
+    },
+    "no_movement": {
+      "message": "No movement to undo."
     }
   }
 }

@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.2.0, développement
+
+- FT-04 ajoute le début, la fin, la durée et les intervalles des contractions, avec moyenne et taille de l’échantillon.
+- FT-05 ajoute les séances de mouvements, les horodatages individuels et l’annulation du dernier mouvement.
+- Les cinq actions bilingues comprennent un historique paginé par profil et type. Les écritures des séances acceptent les reprises identiques.
+- Le schéma SQLite 2 conserve les profils. La migration vérifie une restauration avant de modifier la base. Voir le [guide](docs/version-0.2.md).
+
 ## 0.1.0, développement
 
 - FT-01 : entrée unique configurée depuis l’interface, textes FR et EN, chargement, déchargement et rechargement.

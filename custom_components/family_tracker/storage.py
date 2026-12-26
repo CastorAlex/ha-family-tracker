@@ -11,15 +11,10 @@ import sqlite3
 from threading import Lock
 from uuid import uuid4
 
-from .const import SCHEMA_VERSION
-
-
-class StorageError(Exception):
-    """A safe, translatable error code without user data or database paths."""
-
-    def __init__(self, code="storage_error"):
-        super().__init__(code)
-        self.code = code
+from . import activities
+from .const import ACTIVITIES, SCHEMA_VERSION
+from .schema import StorageError as StorageError
+from .schema import initialize
 
 
 class ProfileStore:
@@ -43,28 +38,23 @@ class ProfileStore:
                 return
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
-                exists = self.path.exists()
-                if exists and self.path.stat().st_size == 0:
+                marker = self.path.with_suffix(".initialized")
+                if not self.path.exists() and (
+                    marker.exists() or any(self.path.parent.glob(self.path.name + ".v1-*.bak"))
+                ):
                     raise StorageError("invalid_database")
-                with closing(self._connect(existing=exists)) as db:
-                    version = db.execute("PRAGMA user_version").fetchone()[0]
-                    if exists:
-                        if version != SCHEMA_VERSION:
-                            raise StorageError("unsupported_schema")
-                        if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-                            raise StorageError("invalid_database")
-                        columns = db.execute("PRAGMA table_info(profiles)").fetchall()
-                        if [row[1] for row in columns] != ["id", "label", "archived_at"]:
-                            raise StorageError("invalid_database")
-                    else:
-                        with db:
-                            db.execute("BEGIN IMMEDIATE")
-                            db.execute(
-                                "CREATE TABLE profiles (id TEXT PRIMARY KEY NOT NULL, "
-                                "label TEXT NOT NULL CHECK(length(label) BETWEEN 1 AND 80), "
-                                "archived_at TEXT)"
-                            )
-                            db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                try:
+                    self.path.touch(exist_ok=False, mode=0o600)
+                    exists = False
+                except FileExistsError:
+                    exists = True
+                    if not self.path.stat().st_size:
+                        raise StorageError("invalid_database")
+                with closing(self._connect(existing=True)) as db, db:
+                    db.execute("PRAGMA foreign_keys=ON")
+                    initialize(self.path, db, exists)
+                if not marker.exists():
+                    marker.touch(mode=0o600)
                 self._closed = False
             except (OSError, sqlite3.Error):
                 raise StorageError() from None
@@ -89,7 +79,14 @@ class ProfileStore:
             try:
                 # mode=rw ensures a removed database is never silently recreated.
                 with closing(self._connect(existing=True)) as db, db:
-                    db.execute("BEGIN IMMEDIATE" if action != "list_profiles" else "BEGIN")
+                    db.execute("PRAGMA foreign_keys=ON")
+                    db.execute(
+                        "BEGIN" if action in ("list_profiles", "get_history") else "BEGIN IMMEDIATE"
+                    )
+                    if db.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+                        raise StorageError("unsupported_schema")
+                    if action in ACTIVITIES:
+                        return activities.execute(db, action, data)
                     if action == "list_profiles":
                         return {
                             "profiles": [
@@ -120,6 +117,11 @@ class ProfileStore:
                                 (self._label(data.get("label")), profile_id),
                             )
                         elif row["archived_at"] is None:
+                            if db.execute(
+                                "SELECT 1 FROM sessions WHERE profile_id=? AND end_utc IS NULL",
+                                (profile_id,),
+                            ).fetchone():
+                                raise StorageError("already_open")
                             db.execute(
                                 "UPDATE profiles SET archived_at = ? WHERE id = ?",
                                 (datetime.now(UTC).isoformat(), profile_id),

@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Créer un journal local pour le foyer. Version 0.1 : profils fictifs seulement. Gérez les profils avec les actions Family Tracker dans les outils de développement."
+        "description": "Créer un journal local pour le foyer. Version 0.2 réservée aux profils et activités fictifs."
       }
     },
     "abort": {
@@ -50,6 +50,112 @@
       "name": "Lister les profils",
       "description": "Retourner tous les profils, y compris les profils archivés.",
       "fields": {}
+    },
+    "start_activity": {
+      "name": "Démarrer une activité",
+      "description": "Démarrer une contraction ou une séance de mouvements.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "kind": {
+          "name": "Activité",
+          "description": "contraction ou movements"
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
+    },
+    "stop_activity": {
+      "name": "Terminer une activité",
+      "description": "Fermer une séance et retourner sa durée.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "session_id": {
+          "name": "Identifiant de séance",
+          "description": "Utiliser session.id retourné au démarrage."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
+    },
+    "add_movement": {
+      "name": "Ajouter un mouvement",
+      "description": "Enregistrer un mouvement dans la séance ouverte.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "session_id": {
+          "name": "Identifiant de séance",
+          "description": "Utiliser session.id retourné au démarrage."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
+    },
+    "undo_movement": {
+      "name": "Annuler le dernier mouvement",
+      "description": "Retirer le dernier mouvement de la séance ouverte.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "session_id": {
+          "name": "Identifiant de séance",
+          "description": "Utiliser session.id retourné au démarrage."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        }
+      }
+    },
+    "get_history": {
+      "name": "Consulter l’historique",
+      "description": "Afficher les séances, y compris celles en cours, de la plus récente à la plus ancienne.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "kind": {
+          "name": "Activité",
+          "description": "contraction ou movements"
+        },
+        "limit": {
+          "name": "Taille de page",
+          "description": "De 1 à 100, 25 par défaut."
+        },
+        "offset": {
+          "name": "Décalage",
+          "description": "Nombre de séances à sauter."
+        }
+      }
     }
   },
   "exceptions": {
@@ -69,7 +175,7 @@
       "message": "Profil introuvable."
     },
     "profile_archived": {
-      "message": "Un profil archivé ne peut pas être renommé."
+      "message": "Ce profil est archivé."
     },
     "invalid_action": {
       "message": "Action inconnue."
@@ -79,6 +185,30 @@
     },
     "admin_required": {
       "message": "Un administrateur actif doit exécuter cette action."
+    },
+    "invalid_time": {
+      "message": "Vérifiez le fuseau, l’ordre et la date. Les heures futures sont refusées."
+    },
+    "invalid_kind": {
+      "message": "Choisissez contraction ou movements et vérifiez la séance."
+    },
+    "invalid_page": {
+      "message": "Vérifiez la taille de page et le décalage."
+    },
+    "invalid_request": {
+      "message": "Entrez un identifiant de requête de 1 à 100 caractères."
+    },
+    "request_conflict": {
+      "message": "Cet identifiant de requête est déjà utilisé."
+    },
+    "already_open": {
+      "message": "Terminez d’abord l’activité en cours."
+    },
+    "not_open": {
+      "message": "Aucune séance ouverte correspondante pour ce profil."
+    },
+    "no_movement": {
+      "message": "Aucun mouvement à annuler."
     }
   }
 }

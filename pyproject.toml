@@ -13,4 +13,3 @@ select = ["E", "F", "I"]
 
 [tool.ruff.lint.isort]
 force-sort-within-sections = true
-

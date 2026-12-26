@@ -52,11 +52,14 @@ python -m pytest -q
 
 Les fixtures utilisent un répertoire temporaire neuf et des profils fictifs. Les tests SQLite vérifient la réouverture, les erreurs de saisie et d’écriture, les requêtes paramétrées, le schéma inconnu, la corruption, les écritures concurrentes et la fermeture. Les tests HA vérifient les flux FR/EN, les actions traduites, les refus d’accès, le rechargement, l’arrêt et la conservation après retrait.
 
+Compatibilité du banc de test : la suite 0.13.375 contient une fixture Bluetooth automatique visant `habluetooth.util.recover_adapter`, absent de sa dépendance installée. `tests/conftest.py` remplace uniquement cette fixture matérielle inutile par une fixture vide. Les tests vérifient que Bluetooth n’est pas chargé. Les API HA, la configuration, les traductions, les actions et SQLite sont exécutés réellement.
+
 La suite de stockage seule peut fonctionner sous Windows sans charger HA : `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest tests/test_storage.py -q`. Dans PowerShell, définir cette variable avec `$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'`. Les avertissements sur les options asyncio sont attendus dans ce mode sans greffons. HA complet est validé séparément sous Linux dans la CI.
 
 ## Résultats
 
 - Local : Python 3.14.2, SQLite 3.50.4, Windows, 19 tests SQLite et métadonnées réussis, avec deux avertissements asyncio attendus sans greffons.
+- Suite HA locale : démarrage bloqué par l’absence du module Linux `fcntl` sous Windows. Les dépendances installées sont compatibles selon `uv pip check`.
 - CI Linux : résultats à compléter après la première exécution sur la branche de travail.
 - Aucun essai sur la production. Aucun test visuel de navigateur ou de téléphone réalisé.
 

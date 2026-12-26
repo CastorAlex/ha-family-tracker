@@ -10,12 +10,7 @@ secrets.yaml
 __pycache__/
 .pytest_cache/
 .tools/
-.venv/
 .ruff_cache/
-.pytest_cache/
-__pycache__/
 *.pyc
-*.db
-*.db-*
 .coverage
 htmlcov/

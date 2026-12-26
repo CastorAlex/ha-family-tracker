@@ -82,6 +82,7 @@ async def test_profiles_persist_after_reload(hass, hass_admin_user):
     assert err.value.translation_key == "invalid_label"
     assert not any(state.entity_id.startswith(f"{DOMAIN}.") for state in hass.states.async_all())
     assert "recorder" not in hass.config.components
+    assert "bluetooth" not in hass.config.components
     await hass.config_entries.async_unload(entry.entry_id)
     with pytest.raises(ServiceNotFound):
         await call("list_profiles")

@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Créer un journal local pour le foyer. Version 0.2 réservée aux profils et activités fictifs."
+        "description": "Créer un journal local pour le foyer. Version 0.3 réservée aux données fictives."
       }
     },
     "abort": {
@@ -137,7 +137,7 @@
     },
     "get_history": {
       "name": "Consulter l’historique",
-      "description": "Afficher les séances, y compris celles en cours, de la plus récente à la plus ancienne.",
+      "description": "Afficher les séances ou les mesures de pression d’un profil, les plus récentes en premier.",
       "fields": {
         "profile_id": {
           "name": "Identifiant du profil",
@@ -145,7 +145,7 @@
         },
         "kind": {
           "name": "Activité",
-          "description": "contraction ou movements"
+          "description": "contraction, movements ou blood_pressure"
         },
         "limit": {
           "name": "Taille de page",
@@ -154,6 +154,40 @@
         "offset": {
           "name": "Décalage",
           "description": "Nombre de séances à sauter."
+        }
+      }
+    },
+    "add_blood_pressure": {
+      "name": "Enregistrer la pression artérielle",
+      "description": "Enregistrer une mesure pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        },
+        "systolic": {
+          "name": "Pression systolique",
+          "description": "Nombre entier positif en mmHg."
+        },
+        "diastolic": {
+          "name": "Pression diastolique",
+          "description": "Nombre entier positif en mmHg."
+        },
+        "pulse": {
+          "name": "Pouls",
+          "description": "Facultatif, en battements par minute."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Facultative, 500 caractères au maximum."
         }
       }
     }
@@ -190,7 +224,7 @@
       "message": "Vérifiez le fuseau, l’ordre et la date. Les heures futures sont refusées."
     },
     "invalid_kind": {
-      "message": "Choisissez contraction ou movements et vérifiez la séance."
+      "message": "Vérifiez le type d’activité pour cette action."
     },
     "invalid_page": {
       "message": "Vérifiez la taille de page et le décalage."
@@ -209,6 +243,15 @@
     },
     "no_movement": {
       "message": "Aucun mouvement à annuler."
+    },
+    "invalid_reading": {
+      "message": "Utilisez des entiers positifs pour les pressions et le pouls facultatif."
+    },
+    "invalid_note": {
+      "message": "Entrez une note de 500 caractères au maximum."
+    },
+    "duplicate_time": {
+      "message": "Ce profil a déjà une mesure à cette heure."
     }
   }
 }

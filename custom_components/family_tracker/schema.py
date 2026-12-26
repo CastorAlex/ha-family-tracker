@@ -1,4 +1,4 @@
-"""Transactional schema changes and verified v1 snapshots."""
+"""Transactional schema changes and verified snapshots."""
 
 from contextlib import closing
 import sqlite3
@@ -32,8 +32,19 @@ at_utc TEXT NOT NULL, UNIQUE(session_id,at_utc))""",
 )
 
 
+PRESSURE_DDL = (
+    """CREATE TABLE blood_pressure (
+    id TEXT PRIMARY KEY NOT NULL, profile_id TEXT NOT NULL REFERENCES profiles(id),
+    at_utc TEXT NOT NULL, systolic INTEGER NOT NULL CHECK(systolic>0),
+    diastolic INTEGER NOT NULL CHECK(diastolic>0), pulse INTEGER CHECK(pulse>0),
+    note TEXT, UNIQUE(profile_id,at_utc))""",
+)
+
+
 def validate(db, version):
     expected = [PROFILES] if version == 1 else [PROFILES, *DDL]
+    if version == 3:
+        expected.extend(PRESSURE_DDL)
     statements = [
         r[0]
         for r in db.execute(
@@ -48,9 +59,9 @@ def validate(db, version):
         raise StorageError("invalid_database")
 
 
-def snapshot(path, db):
+def snapshot(path, db, version):
     # BEGIN IMMEDIATE on db prevents other writers while the reader copies.
-    target = path.with_name(f"{path.name}.v1-{uuid4().hex}.bak")
+    target = path.with_name(f"{path.name}.v{version}-{uuid4().hex}.bak")
     target.touch(mode=0o600, exist_ok=False)
     with (
         closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as source,
@@ -62,27 +73,35 @@ def snapshot(path, db):
         closing(sqlite3.connect(":memory:")) as restored,
     ):
         backup.backup(restored)
-        validate(restored, 1)
-        query = "SELECT rowid,* FROM profiles ORDER BY rowid"
-        if restored.execute("PRAGMA user_version").fetchone()[0] != 1 or list(
-            restored.execute(query)
-        ) != [tuple(r) for r in db.execute(query)]:
+        validate(restored, version)
+        if restored.execute("PRAGMA user_version").fetchone()[0] != version:
             raise StorageError("invalid_database")
+        from itertools import zip_longest
+
+        tables = ["profiles"] if version == 1 else ["profiles", "sessions", "movements", "requests"]
+        for table in tables:
+            query = f"SELECT rowid,* FROM {table} ORDER BY rowid"
+            source_rows = map(tuple, db.execute(query))
+            if any(a != b for a, b in zip_longest(source_rows, restored.execute(query))):
+                raise StorageError("invalid_database")
 
 
 def initialize(path, db, exists):
     db.execute("BEGIN IMMEDIATE")
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if exists:
-        if version not in (1, SCHEMA_VERSION):
+        if version not in (1, 2, SCHEMA_VERSION):
             raise StorageError("unsupported_schema")
         validate(db, version)
         if version == SCHEMA_VERSION:
             return
-        snapshot(path.resolve(), db)
+        snapshot(path.resolve(), db, version)
     else:
         db.execute(PROFILES)
-    for statement in DDL:
+    if version < 2:
+        for statement in DDL:
+            db.execute(statement)
+    for statement in PRESSURE_DDL:
         db.execute(statement)
     db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     validate(db, SCHEMA_VERSION)

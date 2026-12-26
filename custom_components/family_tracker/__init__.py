@@ -1,4 +1,4 @@
-"""Family Tracker 0.2."""
+"""Family Tracker 0.3."""
 
 from pathlib import Path
 
@@ -42,6 +42,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     session = {**write, probatio.Required("session_id"): str}
     timestamp = {probatio.Optional("at"): str}
     schemas = {
+        "add_blood_pressure": {
+            **write,
+            **timestamp,
+            probatio.Required("systolic"): int,
+            probatio.Required("diastolic"): int,
+            probatio.Optional("pulse"): int,
+            probatio.Optional("note"): str,
+        },
         "start_activity": {**write, probatio.Required("kind"): str, **timestamp},
         "stop_activity": {**session, **timestamp},
         "add_movement": {**session, **timestamp},

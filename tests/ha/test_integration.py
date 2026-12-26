@@ -31,7 +31,7 @@ async def test_configure_reload_remove(hass, language):
     assert form["type"] is FlowResultType.FORM
     translations = await async_get_translations(hass, language, "config", {DOMAIN})
     description = translations[f"component.{DOMAIN}.config.step.user.description"]
-    assert description.startswith("CrÃ©er" if language == "fr" else "Create")
+    assert description.startswith("Créer" if language == "fr" else "Create")
     result = await hass.config_entries.flow.async_configure(form["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -144,7 +144,10 @@ async def test_action_translations(hass, language):
     await setup(hass)
     translations = await async_get_translations(hass, language, "services", {DOMAIN})
     assert translations[f"component.{DOMAIN}.services.create_profile.name"] == (
-        "CrÃ©er un profil" if language == "fr" else "Create a profile"
+        "Créer un profil" if language == "fr" else "Create a profile"
+    )
+    assert translations[f"component.{DOMAIN}.services.start_activity.name"] == (
+        "Démarrer une activité" if language == "fr" else "Start an activity"
     )
     for service in SERVICES:
         assert translations[f"component.{DOMAIN}.services.{service}.name"]

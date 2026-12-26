@@ -346,3 +346,22 @@ def test_invalid_commands(activity, invalid):
     assert not activity("get_history", kind="contraction")["sessions"]
     with pytest.raises(StorageError, match="invalid_page"):
         activity("get_history", kind="movements", limit=-1)
+
+
+def test_concurrent_movement_retries(activity, store):
+    sid = activity(
+        "start_activity", kind="movements", at="2025-01-01T05:00:00-05:00", request_id="s"
+    )["session"]["id"]
+
+    def add(_):
+        return activity("add_movement", session_id=sid, request_id="m", at=at(1))
+
+    with ThreadPoolExecutor(4) as pool:
+        replies = list(pool.map(add, range(4)))
+    assert all(reply == replies[0] for reply in replies)
+    assert replies[0]["session"]["start_utc"] == "2025-01-01T10:00:00.000000+00:00"
+    with pytest.raises(StorageError, match="invalid_time"):
+        activity("add_movement", session_id=sid, request_id="duplicate", at=at(1))
+    store.close()
+    store.open()
+    assert activity("get_history", kind="movements")["sessions"][0]["count"] == 1

@@ -1,0 +1,67 @@
+"""Family Tracker 0.1: configuration, dedicated storage and profiles only."""
+
+from pathlib import Path
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.exceptions import ConfigEntryError, ServiceValidationError
+import probatio
+
+from .const import DATABASE_NAME, DOMAIN, SERVICES
+from .storage import ProfileStore, StorageError
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Open dedicated storage off the event loop and register profile actions."""
+    store = ProfileStore(Path(hass.config.path(DOMAIN, DATABASE_NAME)))
+    try:
+        await hass.async_add_executor_job(store.open)
+    except StorageError as err:
+        raise ConfigEntryError(translation_domain=DOMAIN, translation_key=err.code) from None
+    entry.runtime_data = store
+
+    async def handle(call: ServiceCall):
+        # Fail closed for anonymous contexts, including unattended automations.
+        user = (
+            await hass.auth.async_get_user(call.context.user_id) if call.context.user_id else None
+        )
+        if user is None or not user.is_active or not user.is_admin:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="admin_required"
+            )
+        try:
+            return await hass.async_add_executor_job(store.execute, call.service, dict(call.data))
+        except StorageError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key=err.code
+            ) from None
+
+    schemas = {
+        "create_profile": {probatio.Required("label"): str},
+        "rename_profile": {probatio.Required("profile_id"): str, probatio.Required("label"): str},
+        "archive_profile": {probatio.Required("profile_id"): str},
+        "list_profiles": {},
+    }
+    for service in SERVICES:
+        hass.services.async_register(
+            DOMAIN,
+            service,
+            handle,
+            schema=probatio.Schema(schemas[service]),
+            supports_response=SupportsResponse.ONLY,
+        )
+
+    async def stop(_event):
+        await hass.async_add_executor_job(store.close)
+
+    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop))
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Drain writes, remove actions, and retain all data on disk."""
+    for service in SERVICES:
+        hass.services.async_remove(DOMAIN, service)
+    await hass.async_add_executor_job(entry.runtime_data.close)
+    return True

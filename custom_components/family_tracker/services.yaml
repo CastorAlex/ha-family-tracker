@@ -1,0 +1,34 @@
+create_profile:
+  name: Create a profile
+  description: Create a synthetic profile and return its stable identifier.
+  fields:
+    label:
+      required: true
+      selector:
+        text:
+
+rename_profile:
+  name: Rename a profile
+  description: Change an active profile’s label without changing its identifier.
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    label:
+      required: true
+      selector:
+        text:
+
+archive_profile:
+  name: Archive a profile
+  description: Archive a profile while retaining its identifier and history.
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+
+list_profiles:
+  name: List profiles
+  description: Return all profiles, including archived profiles.

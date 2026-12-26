@@ -1,6 +1,12 @@
 # Family Tracker
 
-Projet de journal familial local pour Home Assistant. Domaine proposé `family_tracker`, dépôt privé `ha-family-tracker`. Ce lot de conception ne contient aucun composant installable.
+Journal familial local pour Home Assistant. Domaine `family_tracker`, dépôt privé `ha-family-tracker`. La version de développement 0.1.0 implémente uniquement FT-01 à FT-03 : configuration, stockage SQLite dédié et profils.
+
+## Version 0.1.0
+
+Cible de validation : Home Assistant **2026.10.4**, Python **3.14.2** et `pytest-homeassistant-custom-component` **0.13.375**. Cette cible stable correspond aux dépendances exactes de la suite de tests. La compatibilité avec les autres versions n’est pas présumée.
+
+Consulter [le guide de développement, les tests et le retour arrière](docs/version-0.1.md) et [le journal des versions](CHANGELOG.md). Données fictives seulement. Aucun déploiement de production, aucune mesure de santé et aucun tableau de bord dans ce lot.
 
 ## Démarrage dans Codex
 

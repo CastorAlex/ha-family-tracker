@@ -1,0 +1,140 @@
+"""Exercise real HA configuration, translations, services and lifecycle."""
+
+import asyncio
+from pathlib import Path
+from unittest.mock import patch
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Context
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceNotFound, ServiceValidationError
+from homeassistant.helpers.translation import async_get_translations
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.family_tracker.const import DATABASE_NAME, DOMAIN, SERVICES
+
+
+async def setup(hass):
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+@pytest.mark.parametrize("language", ["fr", "en"])
+async def test_configure_reload_remove(hass, language):
+    hass.config.language = language
+    form = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert form["type"] is FlowResultType.FORM
+    translations = await async_get_translations(hass, language, "config", {DOMAIN})
+    assert translations[f"component.{DOMAIN}.config.step.user.description"]
+    result = await hass.config_entries.flow.async_configure(form["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    entry = result["result"]
+    assert entry.state is ConfigEntryState.LOADED
+    duplicate = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert duplicate["type"] is FlowResultType.ABORT
+    assert duplicate["reason"] == "already_configured"
+    old_store = entry.runtime_data
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.runtime_data is not old_store
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert all(not hass.services.has_service(DOMAIN, service) for service in SERVICES)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    path = Path(hass.config.path(DOMAIN, DATABASE_NAME))
+    assert path.exists()
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert path.exists()
+    assert not hass.config_entries.async_entries(DOMAIN)
+
+
+async def test_concurrent_flows(hass):
+    results = await asyncio.gather(
+        *(hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"}) for _ in range(2))
+    )
+    assert sum(r["type"] is FlowResultType.FORM for r in results) == 1
+    assert sum(r["type"] is FlowResultType.ABORT for r in results) == 1
+
+
+async def test_profiles_persist_after_reload(hass, hass_admin_user):
+    entry = await setup(hass)
+    context = Context(user_id=hass_admin_user.id)
+
+    async def call(service, **data):
+        return await hass.services.async_call(
+            DOMAIN, service, data, blocking=True, return_response=True, context=context
+        )
+
+    first = (await call("create_profile", label="Profil fictif A"))["profile"]
+    second = (await call("create_profile", label="Fictional B"))["profile"]
+    await call("rename_profile", profile_id=first["id"], label="Fictif C")
+    archived = (await call("archive_profile", profile_id=first["id"]))["profile"]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert (await call("list_profiles"))["profiles"] == [archived, second]
+    assert archived["id"] == first["id"]
+    assert archived["archived_at"] is not None
+    with pytest.raises(ServiceValidationError) as err:
+        await call("create_profile", label=" ")
+    assert err.value.translation_key == "invalid_label"
+    assert not any(state.entity_id.startswith(f"{DOMAIN}.") for state in hass.states.async_all())
+    assert "recorder" not in hass.config.components
+    await hass.config_entries.async_unload(entry.entry_id)
+    with pytest.raises(ServiceNotFound):
+        await call("list_profiles")
+
+
+@pytest.mark.parametrize("identity", ["anonymous", "unknown", "nonadmin"])
+async def test_actions_deny_unauthorized(hass, hass_read_only_user, identity):
+    await setup(hass)
+    user_id = {"anonymous": None, "unknown": "missing", "nonadmin": hass_read_only_user.id}[
+        identity
+    ]
+    for service, data in (
+        ("create_profile", {"label": "Synthetic"}),
+        ("rename_profile", {"profile_id": "missing", "label": "Synthetic"}),
+        ("archive_profile", {"profile_id": "missing"}),
+        ("list_profiles", {}),
+    ):
+        with pytest.raises(ServiceValidationError) as err:
+            await hass.services.async_call(
+                DOMAIN,
+                service,
+                data,
+                blocking=True,
+                return_response=True,
+                context=Context(user_id=user_id),
+            )
+        assert err.value.translation_key == "admin_required"
+
+
+async def test_setup_error_preserves_database(hass, tmp_path):
+    path = tmp_path / DOMAIN / DATABASE_NAME
+    path.parent.mkdir()
+    path.write_bytes(b"synthetic corrupted database")
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert path.read_bytes() == b"synthetic corrupted database"
+    assert all(not hass.services.has_service(DOMAIN, service) for service in SERVICES)
+
+
+async def test_shutdown_closes_store(hass):
+    entry = await setup(hass)
+    with patch.object(entry.runtime_data, "close", wraps=entry.runtime_data.close) as close:
+        hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+        await hass.async_block_till_done()
+        close.assert_called_once()
+
+
+@pytest.mark.parametrize("language", ["fr", "en"])
+async def test_action_translations(hass, language):
+    await setup(hass)
+    translations = await async_get_translations(hass, language, "services", {DOMAIN})
+    for service in SERVICES:
+        assert translations[f"component.{DOMAIN}.services.{service}.name"]
+        assert translations[f"component.{DOMAIN}.services.{service}.description"]

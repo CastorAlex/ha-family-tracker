@@ -1,0 +1,84 @@
+{
+  "title": "Family Tracker",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Family Tracker",
+        "description": "Create a local household journal. Version 0.1: synthetic profiles only. Manage profiles using Family Tracker actions in Developer tools."
+      }
+    },
+    "abort": {
+      "already_configured": "A household is already configured."
+    }
+  },
+  "services": {
+    "create_profile": {
+      "name": "Create a profile",
+      "description": "Create a synthetic profile and return its stable identifier.",
+      "fields": {
+        "label": {
+          "name": "Profile label",
+          "description": "Synthetic label, 1 to 80 characters."
+        }
+      }
+    },
+    "rename_profile": {
+      "name": "Rename a profile",
+      "description": "Change an active profile’s label without changing its identifier.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "label": {
+          "name": "Profile label",
+          "description": "Synthetic label, 1 to 80 characters."
+        }
+      }
+    },
+    "archive_profile": {
+      "name": "Archive a profile",
+      "description": "Archive a profile while retaining its identifier and history.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        }
+      }
+    },
+    "list_profiles": {
+      "name": "List profiles",
+      "description": "Return all profiles, including archived profiles.",
+      "fields": {}
+    }
+  },
+  "exceptions": {
+    "storage_error": {
+      "message": "Unable to access the database. No data was replaced."
+    },
+    "invalid_database": {
+      "message": "The database is empty, damaged or incompatible. Restore a verified copy."
+    },
+    "unsupported_schema": {
+      "message": "Unsupported database schema. Use the matching integration version."
+    },
+    "invalid_label": {
+      "message": "Enter a label between 1 and 80 characters."
+    },
+    "profile_not_found": {
+      "message": "Profile not found."
+    },
+    "profile_archived": {
+      "message": "An archived profile cannot be renamed."
+    },
+    "invalid_action": {
+      "message": "Unknown action."
+    },
+    "not_loaded": {
+      "message": "Family Tracker is not loaded."
+    },
+    "admin_required": {
+      "message": "An active administrator must run this action."
+    }
+  }
+}

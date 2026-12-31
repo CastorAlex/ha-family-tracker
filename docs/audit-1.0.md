@@ -1,0 +1,21 @@
+# FT-11 | Périmètre et preuves
+
+Contrôles sur le code Home Assistant 2026.10.4 et essais isolés. L’hôte HA, les administrateurs, les extensions installées et le navigateur authentifié font partie du périmètre de confiance. Ce travail ne constitue pas un audit indépendant de l’installation.
+
+| Canal | Décision | Vérification |
+|---|---|---|
+| Services, scripts, automatisations | Un appel de service peut transporter les paramètres dans le bus avant contrôle du gestionnaire. Retrait complet des enregistrements de services. Ne jamais passer de mesures dans une automatisation, même vers un ancien service. | tests/ha/test_integration.py vérifie le registre, un contexte indirect administrateur, les anciens appels REST et WebSocket et l’absence d’événement de service de la carte. |
+| Route directe | POST /api/family_tracker, authentification HA par en-tête, aucun paramètre de requête. Identité relue sur le serveur. Seuls service et service_data sont acceptés. Réponses no-store. | Test HTTP avec client HA, anonyme, compte non autorisé, membre, retrait du droit, administrateur et déchargement. Test des comptes inactifs dans le gestionnaire. |
+| Périmètre | Options réservées aux administrateurs par la vue de configuration HA. Les membres peuvent consulter et modifier tous les profils. L’export CSV intégré reste administrateur. Un lecteur autorisé peut recopier les données qu’il voit. | Essai de chaque commande refusée par défaut et de chaque opération administrative refusée au membre. Tests de séparation par identifiant de profil. |
+| États, Recorder, diagnostics | Aucune entité, aucun diagnostic personnalisé, aucune modification de Recorder. Les erreurs de requête n’incluent pas les valeurs. | Inspection de code, absence d’états et de marqueur synthétique dans les journaux de test. Inspection du Recorder actif, traces réelles, sauvegardes système et proxy à faire sur banc Yellow. |
+| Client | JS seul dans www. Profil et reprise en mémoire, téléchargement volontaire du CSV par objet temporaire. L’URL ne contient aucune mesure. | tests/browser_check.py avec deux contextes, transport simulé, stockage réel, refus après révocation et contrôles des stockages navigateur. Aucune garantie sur cache système, clavier, captures, extensions ou synchronisation des téléchargements. |
+| Stockage | Dossier privé 0700, fichiers 0600 sur POSIX. Base absente refusée pour une entrée existante. Seule une nouvelle configuration autorise la première création. Copie sous verrou, contrôle d’intégrité, clés, DDL et comparaison de toutes les lignes avant renommage de .pending en .bak. | tests/test_storage.py couvre migrations, accès concurrents, corruption, index manquant, schéma futur, restauration isolée depuis le ZIP et comparaisons à temps fixe. Ignorer les fichiers .pending après interruption. |
+| Distribution | Liste fermée de sources et guides, empreinte externe au ZIP. Aucun fichier de données inclus. | Double construction identique et vérification CRC. L’empreinte ne remplace pas l’authenticité du compte GitHub. |
+
+## Limites d’exploitation
+
+L’historique des scripts et les anciennes sauvegardes antérieures à 1.0 ne sont pas effacés. La suppression d’une entrée laisse la réponse de reprise dans la base et les copies existantes. Les sauvegardes contiennent tout le foyer. Les membres n’ont pas de restriction par profil. Le refus du prochain appel ne supprime pas ce qui a déjà été reçu hors ligne. Les options de compte sont dans HA et doivent être contrôlées séparément après restauration.
+
+Aucun test de charge longue durée sur Yellow. La validation d’une copie utilise une base en mémoire et bloque les écritures. L’export est assemblé en mémoire. Fractionner les longues périodes. Après 15 secondes une réponse peut être incertaine, contrôler les fichiers ou l’historique avant de recommencer. Le serveur peut terminer une opération déjà acceptée. Aucun traitement clinique.
+
+Le contrôle de la base ne prouve pas que la sauvegarde native HA la contient. Suivre la procédure séparée du guide. Ne pas activer de capture des corps HTTP, de télémétrie de session ou de traces détaillées. Exiger un transport protégé et des appareils maîtrisés. Voir la [recette](recette.md).

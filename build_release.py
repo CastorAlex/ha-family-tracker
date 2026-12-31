@@ -12,7 +12,7 @@ FILES = [
     COMPONENT + name
     for name in (
         "__init__.py activities.py care.py config_flow.py const.py corrections.py "
-        "family-tracker.js journal.py manifest.json pressure.py schema.py storage.py "
+        "family-tracker.js journal.py manifest.json pressure.py restore.py schema.py storage.py "
         "strings.json transfer.py translations/en.json translations/fr.json"
     ).split()
 ] + ["docs/installation-fr.md", "docs/installation-en.md", "docs/recette.md"]

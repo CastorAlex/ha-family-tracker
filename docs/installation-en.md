@@ -29,7 +29,7 @@ As admin select Back up database on profile selection or History. Wait for Verif
 From the extracted ZIP root on an isolated Python 3.14 computer, place the copy in copie.bak and run the following. Destination must be absent. Discard failed results. Schema, indexes, integrity, relations and every table row are checked.
 
 ```sh
-python -c "from pathlib import Path; import sys,types; m=types.ModuleType('ft'); m.__path__=['custom_components/family_tracker']; sys.modules['ft']=m; from ft.transfer import restore; restore(Path('copie.bak'),Path('restauration'))"
+python -I custom_components/family_tracker/restore.py copie.bak restauration
 ```
 
 Copy the resulting folder as config/family_tracker on a stopped isolated instance with no data directory. Compare profiles, histories, open sessions and totals at the same time. Never overwrite the active database. For rollback stop Core, preserve a verified backup, restore 0.7 component, JS and resource URL, retain schema 6 and restrict the dashboard to admins. Older service trace exposure returns. For earlier schemas restore matching code and snapshot into a fresh location.

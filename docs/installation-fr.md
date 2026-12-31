@@ -33,7 +33,7 @@ Sélection explicite par client, séances partagées. En cas de réponse perdue,
 - Depuis la racine du ZIP extrait sur un poste isolé avec Python 3.14, placer la copie sous le nom copie.bak à côté du dossier custom_components et exécuter la commande suivante. Elle exige un dossier cible inexistant, contrôle schéma, index, intégrité, relations et toutes les lignes. Une erreur interdit toute utilisation du résultat.
 
 ```sh
-python -c "from pathlib import Path; import sys,types; m=types.ModuleType('ft'); m.__path__=['custom_components/family_tracker']; sys.modules['ft']=m; from ft.transfer import restore; restore(Path('copie.bak'),Path('restauration'))"
+python -I custom_components/family_tracker/restore.py copie.bak restauration
 ```
 
 - Sur une instance isolée arrêtée sans dossier de données, copier le nouveau dossier sous le nom family_tracker dans config. Démarrer et comparer profils, historiques, séances ouvertes et totaux au même instant. Ne jamais restaurer sur la base active. Pour revenir à 0.7 depuis 1.0, arrêter Core, conserver une copie vérifiée, remettre le code et le JS de 0.7 ainsi que son URL versionnée, garder la base compatible et restreindre le tableau aux administrateurs. La 0.7 réintroduit les services et leurs traces. Pour un ancien schéma, utiliser la copie et le code correspondants dans un emplacement vierge.

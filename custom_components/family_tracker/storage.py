@@ -48,7 +48,7 @@ class ProfileStore:
                 if not self.path.exists() and (
                     initialized
                     or marker.exists()
-                    or any(self.path.parent.glob(self.path.name + ".v[123456]-*.bak"))
+                    or any(self.path.parent.glob(self.path.name + ".v*-*"))
                 ):
                     raise StorageError("invalid_database")
                 try:

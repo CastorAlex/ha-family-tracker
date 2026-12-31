@@ -1009,11 +1009,14 @@ def test_private_backup_and_csv(store, tmp_path):
     ]
     for db in (store, clone):
         assert db.execute("dashboard", profile)["latest"]["sleep"]["end_utc"] is None
-    stats = dict(profile, window="30d")
-    assert (
-        clone.execute("event_stats", stats)["counts"]
-        == store.execute("event_stats", stats)["counts"]
-    )
+    with patch.object(module.activities, "datetime", wraps=module.activities.datetime) as clock:
+        clock.now.return_value = module.activities.datetime.fromisoformat(at(120))
+        assert clone.execute("event_history", profile) == store.execute("event_history", profile)
+        for window in ("today", "24h", "7d", "14d", "30d"):
+            stats = dict(profile, window=window)
+            report = store.execute("event_stats", stats)
+            assert report["counts"]["diaper"] == 1
+            assert clone.execute("event_stats", stats) == report
     clone.close()
     with sqlite3.connect(target) as db:
         db.execute("PRAGMA user_version=999")
@@ -1042,3 +1045,57 @@ def test_backup_under_load(store):
             assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
             assert db.execute("SELECT COUNT(*) FROM profiles").fetchone()[0] <= 9
     assert len(store.execute("list_profiles")["profiles"]) == 9
+
+
+@pytest.mark.parametrize("prefix", ["=", "+", "-", "@", "\ufeff=", "\u200b+", "  -", "＝"])
+def test_csv_text(prefix):
+    from storage_under_test.transfer import safe
+
+    assert safe(prefix + "test").startswith("'")
+    assert safe("\t=1\n@x") == "\\t=1\\n@x"
+
+
+def test_private_files_and_damaged_copy(store, tmp_path):
+    import os
+
+    from storage_under_test.transfer import restore
+
+    target = store.path.with_name(store.execute("backup")["filename"])
+    if os.name == "posix":
+        assert all(p.stat().st_mode & 0o077 == 0 for p in (store.path.parent, store.path, target))
+    with sqlite3.connect(target) as db:
+        db.execute("DROP INDEX journal_time")
+    with pytest.raises(StorageError):
+        restore(target, tmp_path / "bad-index")
+    assert not (tmp_path / "bad-index").exists()
+
+
+def test_offline_distribution(store, tmp_path):
+    import io
+    import subprocess
+    import zipfile
+
+    from build_release import FILES, build
+
+    raw = build()
+    assert raw == build()
+    folder = tmp_path / "package"
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        assert sorted(FILES) == archive.namelist()
+        assert all(n.endswith((".py", ".md", ".json", ".js")) for n in archive.namelist())
+        archive.extractall(folder)
+    store.execute("create_profile", {"label": "Demo"})
+    source = store.path.with_name(store.execute("backup")["filename"])
+    command = [
+        sys.executable,
+        "-I",
+        "custom_components/family_tracker/restore.py",
+        str(source),
+        "restored",
+    ]
+    subprocess.run(command, cwd=folder, check=True, capture_output=True)
+    assert subprocess.run(command, cwd=folder, capture_output=True).returncode == 1
+    restored = ProfileStore(folder / "restored" / store.path.name)
+    restored.open()
+    assert restored.execute("list_profiles") == store.execute("list_profiles")
+    restored.close()

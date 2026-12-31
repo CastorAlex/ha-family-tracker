@@ -4,6 +4,7 @@ from contextlib import closing
 import csv
 from datetime import UTC, datetime
 from io import StringIO
+from itertools import zip_longest
 import sqlite3
 import unicodedata
 from zoneinfo import ZoneInfo
@@ -32,7 +33,7 @@ def restore(source, directory):
                 raise StorageError("invalid_database")
             for (table,) in src.execute("SELECT name FROM sqlite_master WHERE type='table'"):
                 query = f'SELECT rowid,* FROM "{table}" ORDER BY rowid'
-                if list(src.execute(query)) != list(dest.execute(query)):
+                if any(a != b for a, b in zip_longest(src.execute(query), dest.execute(query))):
                     raise StorageError("invalid_database")
         target.with_suffix(".initialized").touch(mode=0o600, exist_ok=False)
         return target

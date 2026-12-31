@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 1.0.0 | FT-11
+
+- Installation privée par ZIP déterministe et contrôle SHA-256. Schéma 6 inchangé depuis 0.7.
+- Rupture de compatibilité avec les services HA. Carte 1.0 requise, route POST authentifiée, membres du foyer facultatifs et révocables.
+- Sauvegarde vérifiée, restauration hors ligne dans un nouveau dossier et CSV privé protégés. Les heures locales ambiguës sont refusées à la saisie.
+- [Guide](docs/installation-fr.md) et [recette physique](docs/recette.md). La validation sur Yellow et téléphones reste obligatoire.
+
 ## 0.7.0, développement
 
 - FT-10 ajoute une carte Lovelace bilingue avec saisie rapide, chronomètres, historique modifiable et statistiques sur 7, 14 ou 30 jours.

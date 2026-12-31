@@ -367,7 +367,7 @@ class FamilyTracker extends HTMLElement {
         this.data = result;
         this.anchor = performance.now();
       }
-      if (["failed", "loading", "older"].includes(this.notice)) this.notice = "";
+      if (["failed", "loading", "older", "denied"].includes(this.notice)) this.notice = "";
     } catch (err) {
       if (seq !== this.epoch) return;
       if (err?.translation_key === "admin_required") {

@@ -425,3 +425,51 @@ async def test_missing_directory_after_reload(hass):
     path.rename(path.with_name("offline"))
     assert not await hass.config_entries.async_setup(entry.entry_id)
     assert not (path / DATABASE_NAME).exists()
+
+
+async def test_ws_service_channel_closed(hass, hass_ws_client):
+    await setup(hass)
+    ws = await hass_ws_client()
+    for action in ("list_profiles", "add_diaper", "backup", "export_csv"):
+        await ws.send_json_auto_id(
+            {
+                "type": "call_service",
+                "domain": DOMAIN,
+                "service": action,
+                "service_data": {},
+                "return_response": True,
+            }
+        )
+        reply = await ws.receive_json()
+        assert not reply["success"] and reply["error"]["code"] == "not_found"
+
+
+async def test_rest_service_channel_closed(hass, hass_client):
+    from homeassistant.setup import async_setup_component
+
+    await setup(hass)
+    assert await async_setup_component(hass, "api", {})
+    client = await hass_client()
+    for name in SCHEMAS:
+        response = await client.post(f"/api/services/{DOMAIN}/{name}?return_response", json={})
+        assert response.status == 400
+    response = await client.post(
+        "/api/family_tracker",
+        json={"service": "list_profiles", "service_data": {}, "context": {"user_id": "admin"}},
+    )
+    assert response.status == 400
+
+
+async def test_no_service_events(hass, hass_admin_user):
+    from homeassistant.const import EVENT_CALL_SERVICE
+
+    await setup(hass)
+    observed = []
+    unsubscribe = hass.bus.async_listen(EVENT_CALL_SERVICE, observed.append)
+    try:
+        await dispatch(hass, hass_admin_user.id, "create_profile", {"label": "Demo"})
+        await dispatch(hass, hass_admin_user.id, "list_profiles", {})
+        await hass.async_block_till_done()
+        assert not any(event.data.get("domain") == DOMAIN for event in observed)
+    finally:
+        unsubscribe()

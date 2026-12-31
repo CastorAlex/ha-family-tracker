@@ -2,6 +2,9 @@ create_profile:
   name: Create a profile
   description: Create a synthetic profile and return its stable identifier.
   fields:
+    request_id:
+      selector:
+        text:
     label:
       required: true
       selector:
@@ -54,6 +57,12 @@ start_activity:
 
 stop_activity:
   fields:
+    revision:
+      selector:
+        number:
+          mode: box
+          min: 1
+          step: 1
     profile_id:
       required: true
       selector:
@@ -72,6 +81,12 @@ stop_activity:
 
 add_movement:
   fields:
+    revision:
+      selector:
+        number:
+          mode: box
+          min: 1
+          step: 1
     profile_id:
       required: true
       selector:
@@ -90,6 +105,12 @@ add_movement:
 
 undo_movement:
   fields:
+    revision:
+      selector:
+        number:
+          mode: box
+          min: 1
+          step: 1
     profile_id:
       required: true
       selector:
@@ -548,3 +569,10 @@ delete_event:
       required: true
       selector:
         boolean:
+
+dashboard:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:

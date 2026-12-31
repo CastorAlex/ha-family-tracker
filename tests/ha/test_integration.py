@@ -106,6 +106,7 @@ async def test_actions_deny_unauthorized(hass, hass_read_only_user, identity):
         ("add_movement", dict(profile_id="a", session_id="s", request_id="3")),
         ("undo_movement", dict(profile_id="a", session_id="s", request_id="4")),
         ("get_history", dict(profile_id="a", kind="contraction")),
+        ("dashboard", dict(profile_id="a")),
         ("care_history", dict(profile_id="a")),
         ("event_history", dict(profile_id="a")),
         ("event_stats", dict(profile_id="a")),
@@ -361,3 +362,33 @@ async def test_correct_then_delete(hass, hass_admin_user, hass_owner_user):
     await call(hass_admin_user, "delete_event", **target, request_id="d", confirm=True)
     assert not (await call(hass_admin_user, "event_history", profile_id=pid))["events"]
     assert not (await call(hass_admin_user, "event_stats", profile_id=pid))["points"]
+
+
+async def test_dashboard_replay_and_conflict(hass, hass_admin_user, hass_owner_user):
+    entry = await setup(hass)
+
+    async def call(user, name, **data):
+        return await hass.services.async_call(
+            DOMAIN,
+            name,
+            data,
+            blocking=True,
+            return_response=True,
+            context=Context(user_id=user.id),
+        )
+
+    profile = await call(hass_admin_user, "create_profile", label="Fiction", request_id="p")
+    pid = profile["profile"]["id"]
+    await call(hass_admin_user, "start_activity", profile_id=pid, request_id="m", kind="movements")
+    await hass.config_entries.async_reload(entry.entry_id)
+    assert await call(hass_admin_user, "create_profile", label="Fiction", request_id="p") == profile
+    snapshot = await call(hass_owner_user, "dashboard", profile_id=pid)
+    session = snapshot["latest"]["movements"]
+    args = dict(profile_id=pid, session_id=session["id"], revision=session["revision"])
+    await call(hass_owner_user, "add_movement", request_id="m1", **args)
+    with pytest.raises(ServiceValidationError) as err:
+        await call(hass_admin_user, "stop_activity", request_id="m2", **args)
+    assert err.value.translation_key == "stale_revision"
+    updated = await call(hass_admin_user, "dashboard", profile_id=pid)
+    assert updated["latest"]["movements"]["count"] == 1
+    assert updated["as_of_utc"] >= snapshot["as_of_utc"]

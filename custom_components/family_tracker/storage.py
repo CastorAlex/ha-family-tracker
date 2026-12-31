@@ -6,6 +6,7 @@ transactions and close, even if an awaiting coroutine is cancelled.
 
 from contextlib import closing
 from datetime import UTC, datetime
+import json
 from pathlib import Path
 import sqlite3
 from threading import Lock
@@ -85,6 +86,7 @@ class ProfileStore:
                         "BEGIN"
                         if action
                         in (
+                            "dashboard",
                             "event_history",
                             "event_stats",
                             "list_profiles",
@@ -108,6 +110,22 @@ class ProfileStore:
                             ]
                         }
                     if action == "create_profile":
+                        if "request_id" in data:
+                            key = data["request_id"]
+                            if (
+                                not isinstance(key, str)
+                                or not 1 <= len(key) <= 100
+                                or key.strip() != key
+                            ):
+                                raise StorageError("invalid_request")
+                            command = json.dumps([action, data], sort_keys=True)
+                            saved = db.execute(
+                                "SELECT command,result FROM requests WHERE id=?", (key,)
+                            ).fetchone()
+                            if saved:
+                                if saved[0] != command:
+                                    raise StorageError("request_conflict")
+                                return json.loads(saved[1])
                         profile_id = str(uuid4())
                         db.execute(
                             "INSERT INTO profiles VALUES (?, ?, NULL)",
@@ -140,12 +158,17 @@ class ProfileStore:
                             )
                     else:
                         raise StorageError("invalid_action")
-                    return {
+                    result = {
                         "profile": dict(
                             db.execute(
                                 "SELECT * FROM profiles WHERE id = ?", (profile_id,)
                             ).fetchone()
                         )
                     }
+                    if action == "create_profile" and "request_id" in data:
+                        db.execute(
+                            "INSERT INTO requests VALUES(?,?,?)", (key, command, json.dumps(result))
+                        )
+                    return result
             except (OSError, sqlite3.Error):
                 raise StorageError() from None

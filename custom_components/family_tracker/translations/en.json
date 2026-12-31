@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Create a local household journal. Version 0.6 for synthetic data only."
+        "description": "Create a local household journal. Version 0.7 for synthetic data only."
       }
     },
     "abort": {
@@ -19,6 +19,10 @@
         "label": {
           "name": "Profile label",
           "description": "Synthetic label, 1 to 80 characters."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
         }
       }
     },
@@ -92,6 +96,10 @@
         "at": {
           "name": "Time",
           "description": "ISO 8601 with UTC offset. Leave blank for now."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Current parent revision."
         }
       }
     },
@@ -114,6 +122,10 @@
         "at": {
           "name": "Time",
           "description": "ISO 8601 with UTC offset. Leave blank for now."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Current parent revision."
         }
       }
     },
@@ -132,6 +144,10 @@
         "request_id": {
           "name": "Request ID",
           "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Current parent revision."
         }
       }
     },
@@ -592,6 +608,16 @@
         "confirm": {
           "name": "Confirm deletion",
           "description": "Required. Check the entry and its children first."
+        }
+      }
+    },
+    "dashboard": {
+      "name": "Family overview",
+      "description": "Read latest activities and server time.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
         }
       }
     }

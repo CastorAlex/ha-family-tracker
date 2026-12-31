@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Créer un journal local pour le foyer. Version 0.6 réservée aux données fictives."
+        "description": "Créer un journal local pour le foyer. Version 0.7 réservée aux données fictives."
       }
     },
     "abort": {
@@ -19,6 +19,10 @@
         "label": {
           "name": "Nom du profil",
           "description": "Nom fictif de 1 à 80 caractères."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
         }
       }
     },
@@ -92,6 +96,10 @@
         "at": {
           "name": "Heure",
           "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        },
+        "revision": {
+          "name": "Révision",
+          "description": "Révision courante de l’entrée principale."
         }
       }
     },
@@ -114,6 +122,10 @@
         "at": {
           "name": "Heure",
           "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        },
+        "revision": {
+          "name": "Révision",
+          "description": "Révision courante de l’entrée principale."
         }
       }
     },
@@ -132,6 +144,10 @@
         "request_id": {
           "name": "Identifiant de requête",
           "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "revision": {
+          "name": "Révision",
+          "description": "Révision courante de l’entrée principale."
         }
       }
     },
@@ -592,6 +608,16 @@
         "confirm": {
           "name": "Confirmer la suppression",
           "description": "Obligatoire. Vérifier la séance et ses éléments avant de confirmer."
+        }
+      }
+    },
+    "dashboard": {
+      "name": "Aperçu familial",
+      "description": "Lire les dernières activités et l’heure du serveur.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
         }
       }
     }

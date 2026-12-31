@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.7.0, développement
+
+- FT-10 ajoute une carte Lovelace bilingue avec saisie rapide, chronomètres, historique modifiable et statistiques sur 7, 14 ou 30 jours.
+- L’action dashboard fournit un instantané par profil aux administrateurs. La création de profil accepte request_id et les actions de séance acceptent une révision pour détecter les conflits.
+- Aucune migration depuis 0.6.0. Voir le [guide Famille](docs/version-0.7.md) pour installer la ressource et tester la reprise réseau.
+
 ## 0.6.0, développement
 
 - FT-09 unifie les huit types de suivi dans un historique filtré par profil, type et période avec curseur de pagination.

@@ -423,3 +423,128 @@ stop_sleep:
     at:
       selector:
         text:
+
+event_history:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    kind:
+      selector:
+        select:
+          options: ["contraction", "movements", "blood_pressure", "nursing", "bottle", "pump", "diaper", "sleep"]
+          translation_key: journal_kind
+    from_at:
+      selector:
+        text:
+    until:
+      selector:
+        text:
+    limit:
+      selector:
+        number:
+          min: 1
+          mode: box
+          step: 1
+    cursor:
+      selector:
+        text:
+
+event_stats:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    window:
+      selector:
+        select:
+          options: ["today", "24h", "7d", "14d", "30d"]
+          translation_key: journal_window
+
+add_session:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    kind:
+      required: true
+      selector:
+        select:
+          options: ["contraction", "movements"]
+          translation_key: journal_kind
+    at:
+      required: true
+      selector:
+        text:
+    end_at:
+      required: true
+      selector:
+        text:
+    movements:
+      selector:
+        object:
+
+update_event:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    event_id:
+      required: true
+      selector:
+        text:
+    revision:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+          step: 1
+    child_id:
+      selector:
+        text:
+    changes:
+      required: true
+      selector:
+        object:
+
+delete_event:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    event_id:
+      required: true
+      selector:
+        text:
+    revision:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+          step: 1
+    child_id:
+      selector:
+        text:
+    confirm:
+      required: true
+      selector:
+        boolean:

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import json
 from uuid import uuid4
 
-from . import care, pressure
+from . import care, corrections, journal, pressure
 from .schema import StorageError
 
 
@@ -50,6 +50,10 @@ def execute(db, action, data, zone="UTC"):
     profile = db.execute("SELECT archived_at FROM profiles WHERE id=?", (pid,)).fetchone()
     if not profile:
         raise StorageError("profile_not_found")
+    if action == "event_history":
+        return journal.history(db, pid, data, now, zone)
+    if action == "event_stats":
+        return journal.stats(db, pid, data, now, zone)
     if action in ("care_history", "care_summary"):
         return care.read(db, action, pid, data, now, zone)
     kind = data.get("kind")
@@ -90,6 +94,10 @@ def execute(db, action, data, zone="UTC"):
         return json.loads(previous[1])
     if profile[0] is not None:
         raise StorageError("profile_archived")
+    if action in ("add_session", "update_event", "delete_event"):
+        result = corrections.execute(db, action, pid, data, now)
+        db.execute("INSERT INTO requests VALUES(?,?,?)", (key, command, json.dumps(result)))
+        return result
     at = care.instant(data.get("at"), now).isoformat(timespec="microseconds")
     if action in care.COMMANDS:
         result = care.write(db, action, pid, data, at, now)

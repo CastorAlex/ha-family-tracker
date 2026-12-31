@@ -6,8 +6,7 @@ from uuid import uuid4
 from .schema import StorageError
 
 
-def record(db, pid, at, data, key, command):
-    """Write one reading and its replay response in the caller's transaction."""
+def validate(data):
     for field in ("systolic", "diastolic", "pulse"):
         if field == "pulse" and field not in data:
             continue
@@ -17,6 +16,12 @@ def record(db, pid, at, data, key, command):
     note = data.get("note", "")
     if not isinstance(note, str) or len(note) > 500 or "\x00" in note:
         raise StorageError("invalid_note")
+    return note
+
+
+def record(db, pid, at, data, key, command):
+    """Write one reading and its replay response in the caller's transaction."""
+    note = validate(data)
     reading = dict(
         id=str(uuid4()),
         profile_id=pid,

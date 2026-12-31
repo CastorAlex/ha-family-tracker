@@ -1,4 +1,4 @@
-"""Family Tracker 0.5."""
+"""Family Tracker 0.6."""
 
 from pathlib import Path
 
@@ -47,7 +47,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     side = {probatio.Required("side"): str}
     volume = {probatio.Required("volume_ml"): int}
     interval = {**write, **timestamp, probatio.Optional("end_at"): str}
+    edit = {
+        **write,
+        probatio.Required("event_id"): str,
+        probatio.Required("revision"): int,
+        probatio.Optional("child_id"): str,
+    }
     schemas = {
+        "event_history": {
+            **profile,
+            probatio.Optional("kind"): str,
+            probatio.Optional("from_at"): str,
+            probatio.Optional("until"): str,
+            probatio.Optional("cursor"): str,
+            probatio.Optional("limit"): int,
+        },
+        "event_stats": {**profile, probatio.Optional("window"): str},
+        "add_session": {
+            **write,
+            probatio.Required("kind"): str,
+            probatio.Required("at"): str,
+            probatio.Required("end_at"): str,
+            probatio.Optional("movements"): [str],
+        },
+        "update_event": {**edit, probatio.Required("changes"): dict},
+        "delete_event": {**edit, probatio.Required("confirm"): bool},
         "add_diaper": {**write, **timestamp, probatio.Required("contents"): str},
         "start_sleep": interval,
         "stop_sleep": revise,

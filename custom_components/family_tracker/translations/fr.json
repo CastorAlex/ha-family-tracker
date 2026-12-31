@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Créer un journal local pour le foyer. Version 0.5 réservée aux données fictives."
+        "description": "Créer un journal local pour le foyer. Version 0.6 réservée aux données fictives."
       }
     },
     "abort": {
@@ -460,6 +460,140 @@
           "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
         }
       }
+    },
+    "event_history": {
+      "name": "Consulter l’historique complet",
+      "description": "Filtrer les débuts par profil, type et période.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Type d’activité."
+        },
+        "from_at": {
+          "name": "Du",
+          "description": "Heure ISO incluse avec décalage UTC."
+        },
+        "until": {
+          "name": "Au",
+          "description": "Heure ISO exclue avec décalage UTC."
+        },
+        "limit": {
+          "name": "Taille de page",
+          "description": "De 1 à 100, 25 par défaut."
+        },
+        "cursor": {
+          "name": "Curseur",
+          "description": "Reprendre next_cursor avec les mêmes filtres."
+        }
+      }
+    },
+    "event_stats": {
+      "name": "Bilan des activités",
+      "description": "Obtenir les comptes, durées dans la période et données des graphiques.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "window": {
+          "name": "Période",
+          "description": "Jour local ou période glissante."
+        }
+      }
+    },
+    "add_session": {
+      "name": "Ajouter une séance passée",
+      "description": "Saisir une contraction ou une séance de mouvements terminée.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Type d’activité."
+        },
+        "at": {
+          "name": "Début",
+          "description": "Heure ISO avec décalage UTC."
+        },
+        "end_at": {
+          "name": "Fin",
+          "description": "Heure ISO avec décalage UTC."
+        },
+        "movements": {
+          "name": "Heures des mouvements",
+          "description": "Liste chronologique des heures ISO avec décalage UTC."
+        }
+      }
+    },
+    "update_event": {
+      "name": "Corriger une entrée",
+      "description": "Corriger une entrée ou un élément de la séance à la révision courante.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "event_id": {
+          "name": "Identifiant de l’entrée",
+          "description": "Utiliser l’identifiant de la séance ou de la mesure."
+        },
+        "revision": {
+          "name": "Révision",
+          "description": "Révision courante de l’entrée principale."
+        },
+        "child_id": {
+          "name": "Identifiant de l’élément",
+          "description": "Identifiant facultatif du mouvement ou du segment."
+        },
+        "changes": {
+          "name": "Modifications",
+          "description": "Fournir uniquement les champs à modifier."
+        }
+      }
+    },
+    "delete_event": {
+      "name": "Supprimer une entrée",
+      "description": "Supprimer une séance retire tous ses éléments.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "event_id": {
+          "name": "Identifiant de l’entrée",
+          "description": "Utiliser l’identifiant de la séance ou de la mesure."
+        },
+        "revision": {
+          "name": "Révision",
+          "description": "Révision courante de l’entrée principale."
+        },
+        "child_id": {
+          "name": "Identifiant de l’élément",
+          "description": "Identifiant facultatif du mouvement ou du segment."
+        },
+        "confirm": {
+          "name": "Confirmer la suppression",
+          "description": "Obligatoire. Vérifier la séance et ses éléments avant de confirmer."
+        }
+      }
     }
   },
   "exceptions": {
@@ -533,10 +667,31 @@
       "message": "Entrez un nombre entier positif de ml."
     },
     "stale_revision": {
-      "message": "Actualisez la séance avant de réessayer."
+      "message": "Actualisez l’entrée avant de réessayer."
     },
     "invalid_contents": {
       "message": "Vérifiez le contenu de la couche."
+    },
+    "event_missing": {
+      "message": "Entrée introuvable pour ce profil."
+    },
+    "invalid_cursor": {
+      "message": "Relancez la consultation de l’historique."
+    },
+    "invalid_window": {
+      "message": "Choisissez une période valide."
+    },
+    "invalid_changes": {
+      "message": "Vérifiez les champs de cette activité."
+    },
+    "confirm_delete": {
+      "message": "Confirmez explicitement la suppression."
+    },
+    "first_segment": {
+      "message": "Modifiez le début ou supprimez la séance entière."
+    },
+    "overlap": {
+      "message": "La séance chevauche une autre séance."
     }
   },
   "selector": {
@@ -567,6 +722,27 @@
         "urine": "Urine",
         "stool": "Selles",
         "both": "Les deux"
+      }
+    },
+    "journal_kind": {
+      "options": {
+        "contraction": "Contraction",
+        "movements": "Mouvements",
+        "blood_pressure": "Pression",
+        "nursing": "Tétée",
+        "bottle": "Biberon",
+        "pump": "Tire-lait",
+        "diaper": "Couche",
+        "sleep": "Sommeil"
+      }
+    },
+    "journal_window": {
+      "options": {
+        "today": "Aujourd’hui",
+        "24h": "24 heures",
+        "7d": "7 jours",
+        "14d": "14 jours",
+        "30d": "30 jours"
       }
     }
   }

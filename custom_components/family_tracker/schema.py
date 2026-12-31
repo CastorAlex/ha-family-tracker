@@ -53,12 +53,17 @@ side TEXT NOT NULL CHECK(side IN ('left','right')), PRIMARY KEY(session_id,start
 )
 
 
+CARE_INDEX = "CREATE INDEX care_history ON care(profile_id,start_utc DESC,id)"
+
+
 def validate(db, version):
     expected = [PROFILES] if version == 1 else [PROFILES, *DDL]
     if version >= 3:
         expected.extend(PRESSURE_DDL)
     if version >= 4:
         expected.extend(CARE_DDL)
+    if version >= 5:
+        expected.append(CARE_INDEX)
     statements = [
         r[0]
         for r in db.execute(
@@ -95,6 +100,8 @@ def snapshot(path, db, version):
         tables = ["profiles"] if version == 1 else ["profiles", "sessions", "movements", "requests"]
         if version >= 3:
             tables.append("blood_pressure")
+        if version >= 4:
+            tables.extend(["care", "sides"])
         for table in tables:
             query = f"SELECT rowid,* FROM {table} ORDER BY rowid"
             source_rows = map(tuple, db.execute(query))
@@ -106,7 +113,7 @@ def initialize(path, db, exists):
     db.execute("BEGIN IMMEDIATE")
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if exists:
-        if version not in (1, 2, 3, SCHEMA_VERSION):
+        if version not in (1, 2, 3, 4, SCHEMA_VERSION):
             raise StorageError("unsupported_schema")
         validate(db, version)
         if version == SCHEMA_VERSION:
@@ -120,7 +127,9 @@ def initialize(path, db, exists):
     if version < 3:
         for statement in PRESSURE_DDL:
             db.execute(statement)
-    for statement in CARE_DDL:
-        db.execute(statement)
+    if version < 4:
+        for statement in CARE_DDL:
+            db.execute(statement)
+    db.execute(CARE_INDEX)
     db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     validate(db, SCHEMA_VERSION)

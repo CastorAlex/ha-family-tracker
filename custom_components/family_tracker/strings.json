@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Create a local household journal. Version 0.4 for synthetic data only."
+        "description": "Create a local household journal. Version 0.5 for synthetic data only."
       }
     },
     "abort": {
@@ -210,6 +210,10 @@
         "at": {
           "name": "Time",
           "description": "ISO 8601 with UTC offset. Leave blank for now."
+        },
+        "end_at": {
+          "name": "End time",
+          "description": "Only for completed sessions. Include the start time and pumped volume if pumping."
         }
       }
     },
@@ -310,6 +314,14 @@
         "at": {
           "name": "Time",
           "description": "ISO 8601 with UTC offset. Leave blank for now."
+        },
+        "end_at": {
+          "name": "End time",
+          "description": "Only for completed sessions. Include the start time and pumped volume if pumping."
+        },
+        "volume_ml": {
+          "name": "Volume (ml)",
+          "description": "Measured whole millilitres."
         }
       }
     },
@@ -376,6 +388,76 @@
         "day": {
           "name": "Local date",
           "description": "YYYY-MM-DD, defaults to today."
+        }
+      }
+    },
+    "add_diaper": {
+      "name": "Record a diaper",
+      "description": "Record a diaper for this profile.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "contents": {
+          "name": "Contents",
+          "description": "Urine, stool or both."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
+    },
+    "start_sleep": {
+      "name": "Start sleep",
+      "description": "Start sleep for this profile.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        },
+        "end_at": {
+          "name": "End time",
+          "description": "Only for completed sessions. Include the start time and pumped volume if pumping."
+        }
+      }
+    },
+    "stop_sleep": {
+      "name": "End sleep",
+      "description": "End sleep for this profile.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "session_id": {
+          "name": "Session ID",
+          "description": "Use event.id."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Use the latest event.revision."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
         }
       }
     }
@@ -452,6 +534,9 @@
     },
     "stale_revision": {
       "message": "Refresh the session before retrying."
+    },
+    "invalid_contents": {
+      "message": "Check diaper contents."
     }
   },
   "selector": {
@@ -459,7 +544,9 @@
       "options": {
         "nursing": "Nursing",
         "bottle": "Bottle",
-        "pump": "Pumping"
+        "pump": "Pumping",
+        "diaper": "Diaper",
+        "sleep": "Sleep"
       }
     },
     "side": {
@@ -473,6 +560,13 @@
         "breast": "Breast milk",
         "formula": "Formula",
         "mixed": "Mixed"
+      }
+    },
+    "contents": {
+      "options": {
+        "urine": "Urine",
+        "stool": "Stool",
+        "both": "Both"
       }
     }
   }

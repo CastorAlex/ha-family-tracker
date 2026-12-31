@@ -71,7 +71,7 @@ def test_missing_and_archived_profile(store):
         store.execute("rename_profile", {"profile_id": profile["id"], "label": "Fictif 2"})
 
 
-@pytest.mark.parametrize("version", [0, 5, 999])
+@pytest.mark.parametrize("version", [0, 6, 999])
 def test_unknown_schema_unchanged(tmp_path, version):
     path = tmp_path / "db.sqlite3"
     with sqlite3.connect(path) as db:
@@ -161,7 +161,7 @@ def test_translation_keys_and_versions():
     assert en == json.loads((PACKAGE / "strings.json").read_text(encoding="utf-8"))
     assert en["services"].keys() == fr["services"].keys()
     assert en["exceptions"].keys() == fr["exceptions"].keys()
-    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "0.4.0"
+    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "0.5.0"
     for language in (en, fr):
         assert language["config"]["step"]["user"]["description"]
         for service in language["services"].values():
@@ -468,7 +468,7 @@ def test_upgrade_v2_and_restore(tmp_path):
     rows = store.execute("get_history", dict(profile_id="a", kind="movements"))["sessions"]
     assert rows[0]["movements_utc"] == [at(1)] and rows[0]["end_utc"] is None
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 5
         assert db.execute("SELECT * FROM requests").fetchall() == [("key", "command", "{}")]
     store.close()
     copies = list(tmp_path.glob("*.v2-*.bak"))
@@ -576,4 +576,108 @@ def test_migrate_v3(tmp_path):
         assert (
             list(copy.iterdump()) == before
             and copy.execute("PRAGMA user_version").fetchone()[0] == 3
+        )
+
+
+def test_diapers(activity):
+    for i, contents in enumerate(("both", "urine", "stool")):
+        for _ in range(2):
+            activity("add_diaper", contents=contents, request_id=str(i), at=at(i))
+    report = activity("care_summary", day="2025-01-01")
+    totals = report["local_day"]
+    assert (totals["diaper_count"], totals["urine_count"], totals["stool_count"]) == (3, 2, 2)
+    assert report["latest"]["diaper"]["contents"] == "stool"
+    with pytest.raises(StorageError, match="invalid_contents"):
+        activity("add_diaper", contents="unknown", request_id="bad")
+    assert len(activity("care_history", kind="diaper", limit=2)["events"]) == 2
+
+
+@pytest.mark.parametrize(
+    ("day", "start", "end", "hours"),
+    [
+        ("2025-03-09", "2025-03-09T00:00-05:00", "2025-03-10T00:00-04:00", 23),
+        ("2025-11-02", "2025-11-02T00:00-04:00", "2025-11-03T00:00-05:00", 25),
+    ],
+)
+def test_sleep_dst(store, day, start, end, hours):
+    from datetime import UTC, datetime
+
+    pid = store.execute("create_profile", {"label": "X"})["profile"]["id"]
+    store.execute("start_sleep", dict(profile_id=pid, at=start, end_at=end, request_id="nap"))
+    with patch.object(module.activities, "datetime", wraps=datetime) as clock:
+        clock.now.return_value = datetime.fromisoformat(end).astimezone(UTC)
+        report = store.execute("care_summary", dict(profile_id=pid, day=day), "America/Toronto")
+    assert report["local_day"]["sleep_seconds"] == hours * 3600
+    assert report["last_24h"]["sleep_seconds"] == min(hours, 24) * 3600
+
+
+def test_sleep_restart_midnight(activity, store):
+    from datetime import datetime
+
+    sid = activity("start_sleep", at="2025-01-01T23:30Z", request_id="nap")["event"]["id"]
+    store.close()
+    store.open()
+    with patch.object(module.activities, "datetime", wraps=datetime) as clock:
+        clock.now.return_value = datetime.fromisoformat("2025-01-02T00:30Z")
+        report = activity("care_summary")
+        assert report["latest"]["sleep"]["duration_seconds"] == 3600
+        assert report["local_day"]["sleep_seconds"] == 1800
+        assert report["last_24h"]["sleep_seconds"] == 3600
+
+    def finish(n):
+        try:
+            return activity(
+                "stop_sleep", session_id=sid, revision=1, at="2025-01-02T00:30Z", request_id=str(n)
+            )
+        except StorageError as err:
+            assert err.code == "not_open"
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sum(bool(x) for x in pool.map(finish, [1, 2])) == 1
+    for day in ("2025-01-01", "2025-01-02"):
+        assert activity("care_summary", day=day)["local_day"]["sleep_seconds"] == 1800
+    activity("start_sleep", at=at(0), end_at=at(90), request_id="older")
+    with pytest.raises(StorageError, match="invalid_time"):
+        activity("start_sleep", at=at(50), end_at=at(120), request_id="overlap")
+
+
+def test_retroactive_feeds(activity):
+    activity("start_pump", at=at(0), end_at=at(10), volume_ml=25, request_id="pump")
+    activity("start_nursing", at=at(20), end_at=at(40), side="right", request_id="n")
+    totals = activity("care_summary", day="2025-01-01")["local_day"]
+    assert totals["right_seconds"] == 20 and totals["expressed_ml"] == 25
+    assert totals["bottle_ml"] == 0
+    with pytest.raises(StorageError, match="invalid_volume"):
+        activity("start_pump", at=at(60), end_at=at(90), request_id="missing")
+
+
+def test_upgrade_v4(tmp_path):
+    from contextlib import closing
+
+    schema = sys.modules["storage_under_test.schema"]
+    path = tmp_path / "v4.sqlite3"
+    legacy(path)
+    with closing(sqlite3.connect(path)) as db, db:
+        for sql in (*schema.DDL, *schema.PRESSURE_DDL, *schema.CARE_DDL):
+            db.execute(sql)
+        db.execute("INSERT INTO care VALUES('s','a','nursing',?,NULL,1,NULL,NULL)", (at(0),))
+        db.execute("INSERT INTO sides VALUES('s',?,'left')", (at(0),))
+        db.execute("PRAGMA user_version=4")
+        before = list(db.iterdump())
+    store = ProfileStore(path)
+    store.open()
+    event = store.execute(
+        "stop_nursing",
+        dict(profile_id="a", session_id="s", at=at(45), revision=1, request_id="end"),
+    )["event"]
+    assert event["left_seconds"] == 45
+    store.close()
+    with (
+        closing(sqlite3.connect(next(tmp_path.glob("*.v4-*.bak")))) as src,
+        closing(sqlite3.connect(":memory:")) as copy,
+    ):
+        src.backup(copy)
+        assert (
+            list(copy.iterdump()) == before
+            and copy.execute("PRAGMA user_version").fetchone()[0] == 4
         )

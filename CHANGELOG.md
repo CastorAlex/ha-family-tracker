@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.5.0, développement
+
+- FT-08 ajoute les couches et le sommeil persistant. Une couche mixte compte une fois et alimente les deux sous-totaux.
+- Les durées tiennent compte de minuit et des changements d’heure. Les séances terminées peuvent être saisies dans un créneau antérieur libre.
+- Le schéma 5 indexe le journal par profil et date. La mise à niveau depuis les schémas 1 à 4 vérifie la restauration avant migration.
+
 ## 0.4.0, développement
 
 - FT-07 ajoute la tétée avec segments par sein, les biberons et le tire-lait. Les volumes bus au biberon et exprimés sont séparés.

@@ -40,7 +40,7 @@ class ProfileStore:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 marker = self.path.with_suffix(".initialized")
                 if not self.path.exists() and (
-                    marker.exists() or any(self.path.parent.glob(self.path.name + ".v[123]-*.bak"))
+                    marker.exists() or any(self.path.parent.glob(self.path.name + ".v[1234]-*.bak"))
                 ):
                     raise StorageError("invalid_database")
                 try:

@@ -8,18 +8,6 @@ from . import care, pressure
 from .schema import StorageError
 
 
-def instant(value, now):
-    if value is None:
-        return now
-    try:
-        dt = datetime.fromisoformat(value)
-        if dt.tzinfo is None or dt > now:
-            raise ValueError
-        return dt.astimezone(UTC)
-    except (ValueError, OverflowError, TypeError):
-        raise StorageError("invalid_time") from None
-
-
 def seconds(end, start):
     return (end - datetime.fromisoformat(start)).total_seconds()
 
@@ -102,7 +90,7 @@ def execute(db, action, data, zone="UTC"):
         return json.loads(previous[1])
     if profile[0] is not None:
         raise StorageError("profile_archived")
-    at = instant(data.get("at"), now).isoformat(timespec="microseconds")
+    at = care.instant(data.get("at"), now).isoformat(timespec="microseconds")
     if action in care.COMMANDS:
         result = care.write(db, action, pid, data, at, now)
         db.execute("INSERT INTO requests VALUES(?,?,?)", (key, command, json.dumps(result)))

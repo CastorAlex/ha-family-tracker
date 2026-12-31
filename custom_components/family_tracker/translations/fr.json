@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Créer un journal local pour le foyer. Version 0.4 réservée aux données fictives."
+        "description": "Créer un journal local pour le foyer. Version 0.5 réservée aux données fictives."
       }
     },
     "abort": {
@@ -210,6 +210,10 @@
         "at": {
           "name": "Heure",
           "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        },
+        "end_at": {
+          "name": "Heure de fin",
+          "description": "Seulement pour une séance terminée. Inclure le début et le volume si tire-lait."
         }
       }
     },
@@ -310,6 +314,14 @@
         "at": {
           "name": "Heure",
           "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        },
+        "end_at": {
+          "name": "Heure de fin",
+          "description": "Seulement pour une séance terminée. Inclure le début et le volume si tire-lait."
+        },
+        "volume_ml": {
+          "name": "Volume (ml)",
+          "description": "Volume mesuré en millilitres entiers."
         }
       }
     },
@@ -376,6 +388,76 @@
         "day": {
           "name": "Date locale",
           "description": "AAAA-MM-JJ, aujourd’hui par défaut."
+        }
+      }
+    },
+    "add_diaper": {
+      "name": "Enregistrer une couche",
+      "description": "Enregistrer une couche pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "contents": {
+          "name": "Contenu",
+          "description": "Urine, selles ou les deux."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
+    },
+    "start_sleep": {
+      "name": "Commencer le sommeil",
+      "description": "Commencer le sommeil pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        },
+        "end_at": {
+          "name": "Heure de fin",
+          "description": "Seulement pour une séance terminée. Inclure le début et le volume si tire-lait."
+        }
+      }
+    },
+    "stop_sleep": {
+      "name": "Terminer le sommeil",
+      "description": "Terminer le sommeil pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "session_id": {
+          "name": "Identifiant de séance",
+          "description": "Utiliser event.id."
+        },
+        "revision": {
+          "name": "Révision",
+          "description": "Utiliser la dernière valeur de event.revision."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
         }
       }
     }
@@ -452,6 +534,9 @@
     },
     "stale_revision": {
       "message": "Actualisez la séance avant de réessayer."
+    },
+    "invalid_contents": {
+      "message": "Vérifiez le contenu de la couche."
     }
   },
   "selector": {
@@ -459,7 +544,9 @@
       "options": {
         "nursing": "Tétée",
         "bottle": "Biberon",
-        "pump": "Tire-lait"
+        "pump": "Tire-lait",
+        "diaper": "Couche",
+        "sleep": "Sommeil"
       }
     },
     "side": {
@@ -473,6 +560,13 @@
         "breast": "Lait maternel",
         "formula": "Préparation",
         "mixed": "Mélange"
+      }
+    },
+    "contents": {
+      "options": {
+        "urine": "Urine",
+        "stool": "Selles",
+        "both": "Les deux"
       }
     }
   }

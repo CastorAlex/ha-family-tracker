@@ -186,6 +186,9 @@ start_nursing:
     at:
       selector:
         text:
+    end_at:
+      selector:
+        text:
 
 switch_side:
   fields:
@@ -283,6 +286,15 @@ start_pump:
     at:
       selector:
         text:
+    end_at:
+      selector:
+        text:
+    volume_ml:
+      selector:
+        number:
+          mode: box
+          step: 1
+          min: 1
 
 stop_pump:
   fields:
@@ -325,7 +337,7 @@ care_history:
     kind:
       selector:
         select:
-          options: ["nursing", "bottle", "pump"]
+          options: ["nursing", "bottle", "pump", "diaper", "sleep"]
           translation_key: kind
     limit:
       selector:
@@ -347,5 +359,67 @@ care_summary:
       selector:
         text:
     day:
+      selector:
+        text:
+
+add_diaper:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    contents:
+      required: true
+      selector:
+        select:
+          options: ["urine", "stool", "both"]
+          translation_key: contents
+    at:
+      selector:
+        text:
+
+start_sleep:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    at:
+      selector:
+        text:
+    end_at:
+      selector:
+        text:
+
+stop_sleep:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    session_id:
+      required: true
+      selector:
+        text:
+    revision:
+      required: true
+      selector:
+        number:
+          mode: box
+          step: 1
+          min: 1
+    at:
       selector:
         text:

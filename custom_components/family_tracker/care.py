@@ -6,11 +6,28 @@ from zoneinfo import ZoneInfo
 
 from .schema import StorageError
 
-START = {"start_nursing": "nursing", "start_pump": "pump"}
-POINT = {"add_bottle": "bottle"}
-CHANGE = {"stop_nursing": "nursing", "switch_side": "nursing", "stop_pump": "pump"}
+START = {"start_sleep": "sleep", "start_nursing": "nursing", "start_pump": "pump"}
+POINT = {"add_diaper": "diaper", "add_bottle": "bottle"}
+CHANGE = {
+    "stop_sleep": "sleep",
+    "stop_nursing": "nursing",
+    "switch_side": "nursing",
+    "stop_pump": "pump",
+}
 COMMANDS = START | POINT | CHANGE
 KINDS = set(COMMANDS.values())
+
+
+def instant(value, now):
+    if value is None:
+        return now
+    try:
+        dt = datetime.fromisoformat(value)
+        if dt.tzinfo is None or dt > now:
+            raise ValueError
+        return dt.astimezone(UTC)
+    except (ValueError, OverflowError, TypeError):
+        raise StorageError("invalid_time") from None
 
 
 def stamp(t):
@@ -27,6 +44,8 @@ def describe(db, row, now):
     end = datetime.fromisoformat(row["end_utc"]) if row["end_utc"] else now
     item["duration_seconds"] = (end - start).total_seconds()
     detail = item.pop("detail")
+    if row["kind"] == "diaper":
+        item["contents"] = detail
     if row["kind"] == "bottle":
         item["milk_type"] = detail
     if row["kind"] == "nursing":
@@ -50,7 +69,9 @@ def write(db, action, pid, data, at, now):
     if action in ("start_nursing", "switch_side") and side not in ("left", "right"):
         raise StorageError("invalid_side")
     volume = data.get("volume_ml")
-    if action in ("add_bottle", "stop_pump"):
+    if action == "start_pump" and "volume_ml" in data and "end_at" not in data:
+        raise StorageError("invalid_volume")
+    if action in ("add_bottle", "stop_pump") or (action == "start_pump" and "end_at" in data):
         if type(volume) is not int or not 1 <= volume <= 2147483647:
             raise StorageError("invalid_volume")
     else:
@@ -86,12 +107,29 @@ def write(db, action, pid, data, at, now):
             )
     else:
         detail = None
+        if kind == "diaper":
+            detail = data.get("contents")
+            if detail not in ("urine", "stool", "both"):
+                raise StorageError("invalid_contents")
         if kind == "bottle":
             detail = data.get("milk_type")
             if detail not in ("breast", "formula", "mixed"):
                 raise StorageError("invalid_milk")
         end = at if action in POINT else None
-        if action in START:
+        if action in START and "end_at" in data:
+            if "at" not in data:
+                raise StorageError("invalid_time")
+            end = stamp(instant(data["end_at"], now))
+            if (
+                end <= at
+                or db.execute(
+                    "SELECT 1 FROM care WHERE profile_id=? AND kind=? AND start_utc<? "
+                    "AND (end_utc IS NULL OR end_utc>?)",
+                    (pid, kind, end, at),
+                ).fetchone()
+            ):
+                raise StorageError("invalid_time")
+        elif action in START:
             last = db.execute(
                 "SELECT end_utc FROM care WHERE profile_id=? AND kind=? "
                 "ORDER BY start_utc DESC LIMIT 1",
@@ -117,7 +155,16 @@ def write(db, action, pid, data, at, now):
 
 def totals(db, pid, lo, hi, now):
     result = dict(
-        feed_count=0, bottle_ml=0, expressed_ml=0, left_seconds=0, right_seconds=0, pump_seconds=0
+        diaper_count=0,
+        urine_count=0,
+        stool_count=0,
+        sleep_seconds=0,
+        feed_count=0,
+        bottle_ml=0,
+        expressed_ml=0,
+        left_seconds=0,
+        right_seconds=0,
+        pump_seconds=0,
     )
     rows = db.execute(
         "SELECT * FROM care WHERE profile_id=? AND start_utc<? AND (end_utc IS NULL OR end_utc>=?)",
@@ -128,12 +175,18 @@ def totals(db, pid, lo, hi, now):
         start = datetime.fromisoformat(row["start_utc"])
         end = datetime.fromisoformat(row["end_utc"]) if row["end_utc"] else now
         if lo <= start < hi:
+            if kind == "diaper":
+                result["diaper_count"] += 1
+                result["urine_count"] += int(row["detail"] in ("urine", "both"))
+                result["stool_count"] += int(row["detail"] in ("stool", "both"))
             if kind in ("nursing", "bottle"):
                 result["feed_count"] += 1
             if kind == "bottle":
                 result["bottle_ml"] += row["volume_ml"]
             if kind == "pump":
                 result["expressed_ml"] += row["volume_ml"] or 0
+        if kind == "sleep":
+            result["sleep_seconds"] += duration(start, end, lo, hi)
         if kind == "pump":
             result["pump_seconds"] += duration(start, end, lo, hi)
         if kind == "nursing":

@@ -15,7 +15,8 @@ from uuid import uuid4
 from . import activities
 from .const import ACTIVITIES, SCHEMA_VERSION
 from .schema import StorageError as StorageError
-from .schema import initialize
+from .schema import initialize, snapshot, validate
+from .transfer import export_csv
 
 
 class ProfileStore:
@@ -32,17 +33,22 @@ class ProfileStore:
         connection.row_factory = sqlite3.Row
         return connection
 
-    def open(self):
+    def open(self, initialized=False):
         """Initialize once or validate, never migrate or replace an existing DB."""
         with self._lock:
             if not self._closed:
                 return
             try:
-                self.path.parent.mkdir(parents=True, exist_ok=True)
+                if self.path.parent.is_symlink() or self.path.is_symlink():
+                    raise StorageError("invalid_database")
+                self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                if self.path.parent.name == "family_tracker":
+                    self.path.parent.chmod(0o700)
                 marker = self.path.with_suffix(".initialized")
                 if not self.path.exists() and (
-                    marker.exists()
-                    or any(self.path.parent.glob(self.path.name + ".v[12345]-*.bak"))
+                    initialized
+                    or marker.exists()
+                    or any(self.path.parent.glob(self.path.name + ".v*-*"))
                 ):
                     raise StorageError("invalid_database")
                 try:
@@ -50,8 +56,9 @@ class ProfileStore:
                     exists = False
                 except FileExistsError:
                     exists = True
-                    if not self.path.stat().st_size:
+                    if not self.path.stat().st_size or self.path.stat().st_nlink != 1:
                         raise StorageError("invalid_database")
+                self.path.chmod(0o600)
                 with closing(self._connect(existing=True)) as db, db:
                     db.execute("PRAGMA foreign_keys=ON")
                     initialize(self.path, db, exists)
@@ -86,6 +93,7 @@ class ProfileStore:
                         "BEGIN"
                         if action
                         in (
+                            "export_csv",
                             "dashboard",
                             "event_history",
                             "event_stats",
@@ -98,6 +106,12 @@ class ProfileStore:
                     )
                     if db.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
                         raise StorageError("unsupported_schema")
+                    if action == "backup":
+                        validate(db, SCHEMA_VERSION)
+                        target = snapshot(self.path.resolve(), db, SCHEMA_VERSION)
+                        return {"filename": target.name, "schema": SCHEMA_VERSION}
+                    if action == "export_csv":
+                        return export_csv(db, data, zone)
                     if action in ACTIVITIES:
                         return activities.execute(db, action, data, zone)
                     if action == "list_profiles":

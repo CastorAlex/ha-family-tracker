@@ -6,18 +6,18 @@ from unittest.mock import patch
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
-from homeassistant.core import Context
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import ServiceNotFound, ServiceValidationError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.translation import async_get_translations
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.family_tracker import SCHEMAS, dispatch
 from custom_components.family_tracker.const import DATABASE_NAME, DOMAIN, SERVICES
 
 
 async def setup(hass):
-    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN, data={})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN, data={"initialized": False})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -64,12 +64,9 @@ async def test_concurrent_flows(hass):
 
 async def test_profiles_persist_after_reload(hass, hass_admin_user):
     entry = await setup(hass)
-    context = Context(user_id=hass_admin_user.id)
 
     async def call(service, **data):
-        return await hass.services.async_call(
-            DOMAIN, service, data, blocking=True, return_response=True, context=context
-        )
+        return await dispatch(hass, hass_admin_user.id, service, data)
 
     first = (await call("create_profile", label="Profil fictif A"))["profile"]
     second = (await call("create_profile", label="Fictional B"))["profile"]
@@ -86,7 +83,7 @@ async def test_profiles_persist_after_reload(hass, hass_admin_user):
     assert "recorder" not in hass.config.components
     assert "bluetooth" not in hass.config.components
     await hass.config_entries.async_unload(entry.entry_id)
-    with pytest.raises(ServiceNotFound):
+    with pytest.raises(ServiceValidationError):
         await call("list_profiles")
 
 
@@ -131,14 +128,7 @@ async def test_actions_deny_unauthorized(hass, hass_read_only_user, identity):
         ("add_blood_pressure", dict(profile_id="a", request_id="p", systolic=123, diastolic=78)),
     ):
         with pytest.raises(ServiceValidationError) as err:
-            await hass.services.async_call(
-                DOMAIN,
-                service,
-                data,
-                blocking=True,
-                return_response=True,
-                context=Context(user_id=user_id),
-            )
+            await dispatch(hass, user_id, service, data)
         assert err.value.translation_key == "admin_required"
 
 
@@ -146,7 +136,7 @@ async def test_setup_error_preserves_database(hass, tmp_path):
     path = tmp_path / DOMAIN / DATABASE_NAME
     path.parent.mkdir()
     path.write_bytes(b"synthetic corrupted database")
-    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN, data={})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN, data={"initialized": False})
     entry.add_to_hass(hass)
     assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.SETUP_ERROR
@@ -184,14 +174,7 @@ async def test_open_session_reload(hass, hass_admin_user):
     entry = await setup(hass)
 
     async def call(name, **data):
-        return await hass.services.async_call(
-            DOMAIN,
-            name,
-            data,
-            blocking=True,
-            return_response=True,
-            context=Context(user_id=hass_admin_user.id),
-        )
+        return await dispatch(hass, hass_admin_user.id, name, data)
 
     pid = (await call("create_profile", label="Fiction"))["profile"]["id"]
     args = dict(profile_id=pid, kind="movements")
@@ -212,14 +195,7 @@ async def test_pressure_actions(hass, hass_admin_user, caplog):
     entry = await setup(hass)
 
     async def call(name, **data):
-        return await hass.services.async_call(
-            DOMAIN,
-            name,
-            data,
-            blocking=True,
-            return_response=True,
-            context=Context(user_id=hass_admin_user.id),
-        )
+        return await dispatch(hass, hass_admin_user.id, name, data)
 
     pid = (await call("create_profile", label="Fiction"))["profile"]["id"]
     args = dict(profile_id=pid, systolic=123, diastolic=78)
@@ -246,14 +222,7 @@ async def test_second_admin_finishes(hass, hass_admin_user, hass_owner_user):
     entry = await setup(hass)
 
     async def call(user, action, **data):
-        return await hass.services.async_call(
-            DOMAIN,
-            action,
-            data,
-            blocking=True,
-            return_response=True,
-            context=Context(user_id=user.id),
-        )
+        return await dispatch(hass, user.id, action, data)
 
     pid = (await call(hass_admin_user, "create_profile", label="Fiction"))["profile"]["id"]
     first = (
@@ -287,14 +256,7 @@ async def test_sleep_and_diaper_service(hass, hass_admin_user, hass_owner_user):
     entry = await setup(hass)
 
     async def call(user, action, **data):
-        return await hass.services.async_call(
-            DOMAIN,
-            action,
-            data,
-            blocking=True,
-            return_response=True,
-            context=Context(user_id=user.id),
-        )
+        return await dispatch(hass, user.id, action, data)
 
     pid = (await call(hass_admin_user, "create_profile", label="Fiction"))["profile"]["id"]
     await call(hass_admin_user, "add_diaper", profile_id=pid, request_id="diaper", contents="both")
@@ -327,14 +289,7 @@ async def test_correct_then_delete(hass, hass_admin_user, hass_owner_user):
     entry = await setup(hass)
 
     async def call(user, name, **data):
-        return await hass.services.async_call(
-            DOMAIN,
-            name,
-            data,
-            blocking=True,
-            return_response=True,
-            context=Context(user_id=user.id),
-        )
+        return await dispatch(hass, user.id, name, data)
 
     pid = (await call(hass_admin_user, "create_profile", label="Fiction"))["profile"]["id"]
     event = (
@@ -368,14 +323,7 @@ async def test_dashboard_replay_and_conflict(hass, hass_admin_user, hass_owner_u
     entry = await setup(hass)
 
     async def call(user, name, **data):
-        return await hass.services.async_call(
-            DOMAIN,
-            name,
-            data,
-            blocking=True,
-            return_response=True,
-            context=Context(user_id=user.id),
-        )
+        return await dispatch(hass, user.id, name, data)
 
     profile = await call(hass_admin_user, "create_profile", label="Fiction", request_id="p")
     pid = profile["profile"]["id"]
@@ -392,3 +340,136 @@ async def test_dashboard_replay_and_conflict(hass, hass_admin_user, hass_owner_u
     updated = await call(hass_admin_user, "dashboard", profile_id=pid)
     assert updated["latest"]["movements"]["count"] == 1
     assert updated["as_of_utc"] >= snapshot["as_of_utc"]
+
+
+async def test_private_http(
+    hass, hass_client, hass_read_only_access_token, hass_read_only_user, caplog
+):
+    entry = await setup(hass)
+    client = await hass_client()
+    member = {"Authorization": f"Bearer {hass_read_only_access_token}"}
+
+    async def post(action, args=None, headers=None):
+        return await client.post(
+            "/api/family_tracker",
+            headers=headers,
+            json={"service": action, "service_data": args or {}},
+        )
+
+    assert set(SCHEMAS) == set(SERVICES) | {"backup", "export_csv"}
+    for name in SCHEMAS:
+        assert not hass.services.has_service(DOMAIN, name)
+        assert (await post(name, headers=member)).status == 403
+    assert (await post("list_profiles", headers={"Authorization": ""})).status == 401
+    assert (await client.get("/api/family_tracker")).status == 405
+    label = "Synthetic-private-check"
+    created = await post("create_profile", {"label": label})
+    assert created.headers["Cache-Control"] == "no-store"
+    pid = (await created.json())["response"]["profile"]["id"]
+    assert (await post("backup")).status == 200
+    assert len(list(Path(hass.config.path(DOMAIN)).glob("*.bak"))) == 1
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert flow["type"] is FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"members": [hass_read_only_user.id]}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert (await post("list_profiles", headers=member)).status == 200
+    assert (
+        "response"
+        in await (
+            await post(
+                "add_diaper", {"profile_id": pid, "request_id": "one", "contents": "both"}, member
+            )
+        ).json()
+    )
+    for name in ("create_profile", "rename_profile", "archive_profile", "backup", "export_csv"):
+        assert (await post(name, headers=member)).status == 403
+    period = {"profile_id": pid, "from_at": "2000-01-01T00:00Z", "until": "2100-01-01T00:00Z"}
+    assert label in (await (await post("export_csv", period)).json())["response"]["csv"]
+    assert label not in caplog.text
+    hass.config_entries.async_update_entry(entry, options={"members": []})
+    assert (await post("dashboard", {"profile_id": pid}, member)).status == 403
+    assert (await post("list_profiles", {"user_id": "admin"}, member)).status == 403
+    assert not any(
+        state.entity_id.startswith("family_tracker.") for state in hass.states.async_all()
+    )
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert (await post("list_profiles")).status == 403
+
+
+async def test_inactive_and_indirect(hass, hass_admin_user):
+    from homeassistant.core import Context
+    from homeassistant.exceptions import ServiceNotFound
+
+    await setup(hass)
+    for name in SCHEMAS:
+        with pytest.raises(ServiceNotFound):
+            await hass.services.async_call(
+                DOMAIN,
+                name,
+                {},
+                blocking=True,
+                context=Context(user_id=hass_admin_user.id, parent_id="script"),
+            )
+    await hass.auth.async_deactivate_user(hass_admin_user)
+    for name in SCHEMAS:
+        with pytest.raises(ServiceValidationError):
+            await dispatch(hass, hass_admin_user.id, name, {})
+
+
+async def test_missing_directory_after_reload(hass):
+    entry = await setup(hass)
+    await hass.config_entries.async_unload(entry.entry_id)
+    path = Path(hass.config.path(DOMAIN))
+    path.rename(path.with_name("offline"))
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert not (path / DATABASE_NAME).exists()
+
+
+async def test_ws_service_channel_closed(hass, hass_ws_client):
+    await setup(hass)
+    ws = await hass_ws_client()
+    for action in ("list_profiles", "add_diaper", "backup", "export_csv"):
+        await ws.send_json_auto_id(
+            {
+                "type": "call_service",
+                "domain": DOMAIN,
+                "service": action,
+                "service_data": {},
+                "return_response": True,
+            }
+        )
+        reply = await ws.receive_json()
+        assert not reply["success"] and reply["error"]["code"] == "not_found"
+
+
+async def test_rest_service_channel_closed(hass, hass_client):
+    from homeassistant.setup import async_setup_component
+
+    await setup(hass)
+    assert await async_setup_component(hass, "api", {})
+    client = await hass_client()
+    for name in SCHEMAS:
+        response = await client.post(f"/api/services/{DOMAIN}/{name}?return_response", json={})
+        assert response.status == 400
+    response = await client.post(
+        "/api/family_tracker",
+        json={"service": "list_profiles", "service_data": {}, "context": {"user_id": "admin"}},
+    )
+    assert response.status == 400
+
+
+async def test_no_service_events(hass, hass_admin_user):
+    from homeassistant.const import EVENT_CALL_SERVICE
+
+    await setup(hass)
+    observed = []
+    unsubscribe = hass.bus.async_listen(EVENT_CALL_SERVICE, observed.append)
+    try:
+        await dispatch(hass, hass_admin_user.id, "create_profile", {"label": "Demo"})
+        await dispatch(hass, hass_admin_user.id, "list_profiles", {})
+        await hass.async_block_till_done()
+        assert not any(event.data.get("domain") == DOMAIN for event in observed)
+    finally:
+        unsubscribe()

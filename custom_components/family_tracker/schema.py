@@ -128,7 +128,7 @@ def validate(db, version):
     ]
     if (
         sorted(statements) != sorted(expected)
-        or db.execute("PRAGMA quick_check").fetchone()[0] != "ok"
+        or db.execute("PRAGMA integrity_check").fetchone()[0] != "ok"
         or db.execute("PRAGMA foreign_key_check").fetchone()
     ):
         raise StorageError("invalid_database")
@@ -136,7 +136,8 @@ def validate(db, version):
 
 def snapshot(path, db, version):
     # BEGIN IMMEDIATE on db prevents other writers while the reader copies.
-    target = path.with_name(f"{path.name}.v{version}-{uuid4().hex}.bak")
+    final = path.with_name(f"{path.name}.v{version}-{uuid4().hex}.bak")
+    target = final.with_suffix(".pending")
     target.touch(mode=0o600, exist_ok=False)
     with (
         closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as source,
@@ -158,11 +159,16 @@ def snapshot(path, db, version):
             tables.append("blood_pressure")
         if version >= 4:
             tables.extend(["care", "sides"])
+        if version >= 6:
+            tables.extend(["journal", "children", "changes", "sqlite_sequence"])
         for table in tables:
             query = f"SELECT rowid,* FROM {table} ORDER BY rowid"
             source_rows = map(tuple, db.execute(query))
             if any(a != b for a, b in zip_longest(source_rows, restored.execute(query))):
                 raise StorageError("invalid_database")
+
+    target.rename(final)
+    return final
 
 
 def initialize(path, db, exists):

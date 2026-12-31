@@ -15,3 +15,6 @@ __pycache__/
 .coverage
 htmlcov/
 *.bak
+
+dist/
+*.pending

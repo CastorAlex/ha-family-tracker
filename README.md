@@ -1,12 +1,15 @@
-# Family Tracker
+# Family Tracker 1.0.0
 
-La version de développement 0.7.0 ajoute le [tableau de bord mobile Famille](docs/version-0.7.md) en français et en anglais. Elle réunit l’historique de tous les suivis, les corrections, les suppressions confirmées et les bilans par profil. Les actions sont disponibles en français et en anglais dans Outils de développement > Actions.
+Journal familial local et bilingue pour Home Assistant. Le tableau de bord mobile Famille réunit les boires, couches, sommeil, contractions, mouvements, pression, corrections et statistiques. Aucun avis clinique.
 
-**Essais isolés avec données fictives uniquement.** Consulter le [guide 0.6](docs/version-0.6.md) pour les exemples, la migration et le retour arrière.
+- [Installation privée sur Yellow et retour arrière](docs/installation-fr.md)
+- [Private install, backup and rollback](docs/installation-en.md)
+- [Recette obligatoire sur matériel réel](docs/recette.md)
+- [Audit des accès et limites](docs/audit-1.0.md)
+- [Notes de version](CHANGELOG.md), [consignes](AGENTS.md), [spécifications](docs/specifications.md), [backlog](docs/backlog.md)
 
-- [Notes de version](CHANGELOG.md), [boires, couches et sommeil](docs/version-0.5.md), [pression](docs/version-0.3.md), [contractions et mouvements](docs/version-0.2.md) et [profils](docs/version-0.1.md)
-- [Consignes de développement](AGENTS.md), [spécifications](docs/specifications.md) et [backlog](docs/backlog.md)
+**Données fictives uniquement avant validation sur le matériel réel.** Les exemples d’actions des guides 0.1 à 0.7 concernent ces anciennes versions. La carte 1.0 remplace les appels de services par une route POST privée. Une installation 0.7 doit mettre à jour le composant et le JS ensemble.
 
-## Livraison envisagée
+## Reproduire les contrôles
 
-Tester d’abord par copie du dossier custom_components/family_tracker dans une instance de développement. Vérifier séparément la compatibilité HACS avec le mode de distribution privé. Aucun besoin de publier le dépôt. Les données restent sur l’instance locale. Avant toute utilisation réelle, valider les autorisations, la sauvegarde hors appareil et la restauration.
+Sous Ubuntu 24.04 avec Python 3.14.2, installer requirements-test.txt dans un environnement vierge. Exécuter `python -m pip check`, `python -m ruff check .`, `python -m ruff format --check .` et `python -m pytest -q`. Dans un second environnement, installer playwright==1.56.0 puis `python -m playwright install --with-deps chromium` et `python tests/browser_check.py`. Construire le ZIP vérifié avec `python build_release.py`. La CI privée réalise ces étapes sur les demandes de fusion et sur main.

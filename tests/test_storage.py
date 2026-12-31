@@ -161,7 +161,7 @@ def test_translation_keys_and_versions():
     assert en == json.loads((PACKAGE / "strings.json").read_text(encoding="utf-8"))
     assert en["services"].keys() == fr["services"].keys()
     assert en["exceptions"].keys() == fr["exceptions"].keys()
-    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "0.7.0"
+    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "1.0.0"
     for language in (en, fr):
         assert language["config"]["step"]["user"]["description"]
         for service in language["services"].values():
@@ -953,3 +953,149 @@ def test_midnight_point_duration_and_reopen(activity):
         assert activity("event_stats")["durations"]["sleep"] == 7200
         remove(activity, sleep, "remove")
         assert activity("event_stats")["durations"]["sleep"] == 0
+
+
+def test_private_backup_and_csv(store, tmp_path):
+    import csv
+    from io import StringIO
+
+    from storage_under_test.transfer import restore
+
+    pid = store.execute("create_profile", {"label": "=1+1"})["profile"]["id"]
+    other = store.execute("create_profile", {"label": "Other"})["profile"]["id"]
+
+    def write(name, n, **args):
+        return store.execute(name, dict(profile_id=pid, request_id=str(n), at=at(n), **args))
+
+    write("add_blood_pressure", 1, systolic=109, diastolic=75, note=" @SUM(1,2)")
+    write("start_nursing", 2, side="left")
+    write("start_sleep", 3)
+    write("add_diaper", 4, contents="both")
+    write("add_bottle", 5, volume_ml=50, milk_type="mixed")
+    write("start_pump", 6, volume_ml=10, end_at=at(10))
+    write("start_activity", 7, kind="contraction")
+    write("start_activity", 8, kind="movements")
+
+    def events():
+        return store.execute("event_history", {"profile_id": pid})["events"]
+
+    session = events()[0]
+    write("add_movement", 9, session_id=session["id"])
+    profile = {"profile_id": pid}
+    data = dict(profile, from_at=at(1), until=at(9))
+
+    def rows(data):
+        result = store.execute("export_csv", data, "America/Toronto")
+        return list(csv.DictReader(StringIO(result["csv"].lstrip("\ufeff"))))
+
+    out = rows(data)
+    assert len(out) == 10 and all(r["label"] == "'=1+1" for r in out)
+    assert out[0]["note"].startswith("'") and out[0]["start_local"].endswith("-05:00")
+    assert out[-1]["parent_id"] == session["id"]
+    assert len(rows(dict(data, until=at(2)))) == 1
+    assert not rows(dict(data, profile_id=other))
+    with pytest.raises(StorageError):
+        rows(dict(data, until=at(1)))
+    target = store.path.with_name(store.execute("backup")["filename"])
+    restored = restore(target, tmp_path / "isolated")
+    with pytest.raises(FileExistsError):
+        restore(target, store.path.parent)
+    clone = ProfileStore(restored)
+    clone.open()
+    assert clone.execute("list_profiles") == store.execute("list_profiles")
+    assert [(e["id"], e["revision"], e.get("end_utc")) for e in events()] == [
+        (e["id"], e["revision"], e.get("end_utc"))
+        for e in clone.execute("event_history", profile)["events"]
+    ]
+    for db in (store, clone):
+        assert db.execute("dashboard", profile)["latest"]["sleep"]["end_utc"] is None
+    with patch.object(module.activities, "datetime", wraps=module.activities.datetime) as clock:
+        clock.now.return_value = module.activities.datetime.fromisoformat(at(120))
+        assert clone.execute("event_history", profile) == store.execute("event_history", profile)
+        for window in ("today", "24h", "7d", "14d", "30d"):
+            stats = dict(profile, window=window)
+            report = store.execute("event_stats", stats)
+            assert report["counts"]["diaper"] == 1
+            assert clone.execute("event_stats", stats) == report
+    clone.close()
+    with sqlite3.connect(target) as db:
+        db.execute("PRAGMA user_version=999")
+    with pytest.raises(StorageError):
+        restore(target, tmp_path / "newer")
+    target.write_bytes(b"corrupt")
+    with pytest.raises(sqlite3.DatabaseError):
+        restore(target, tmp_path / "broken")
+    assert not (tmp_path / "broken").exists()
+
+
+def test_backup_under_load(store):
+    from storage_under_test.transfer import restore
+
+    def operation(i):
+        if i % 4:
+            store.execute("create_profile", {"label": f"Test {i}"})
+            return None
+        return store.execute("backup")["filename"]
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        copies = list(pool.map(operation, range(12)))
+    for i, name in enumerate(filter(None, copies)):
+        path = restore(store.path.with_name(name), store.path.parent / f"copy{i}")
+        with sqlite3.connect(path) as db:
+            assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+            assert db.execute("SELECT COUNT(*) FROM profiles").fetchone()[0] <= 9
+    assert len(store.execute("list_profiles")["profiles"]) == 9
+
+
+@pytest.mark.parametrize("prefix", ["=", "+", "-", "@", "\ufeff=", "\u200b+", "  -", "＝"])
+def test_csv_text(prefix):
+    from storage_under_test.transfer import safe
+
+    assert safe(prefix + "test").startswith("'")
+    assert safe("\t=1\n@x") == "\\t=1\\n@x"
+
+
+def test_private_files_and_damaged_copy(store, tmp_path):
+    import os
+
+    from storage_under_test.transfer import restore
+
+    target = store.path.with_name(store.execute("backup")["filename"])
+    if os.name == "posix":
+        assert all(p.stat().st_mode & 0o077 == 0 for p in (store.path.parent, store.path, target))
+    with sqlite3.connect(target) as db:
+        db.execute("DROP INDEX journal_time")
+    with pytest.raises(StorageError):
+        restore(target, tmp_path / "bad-index")
+    assert not (tmp_path / "bad-index").exists()
+
+
+def test_offline_distribution(store, tmp_path):
+    import io
+    import subprocess
+    import zipfile
+
+    from build_release import FILES, build
+
+    raw = build()
+    assert raw == build()
+    folder = tmp_path / "package"
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        assert sorted(FILES) == archive.namelist()
+        assert all(n.endswith((".py", ".md", ".json", ".js")) for n in archive.namelist())
+        archive.extractall(folder)
+    store.execute("create_profile", {"label": "Demo"})
+    source = store.path.with_name(store.execute("backup")["filename"])
+    command = [
+        sys.executable,
+        "-I",
+        "custom_components/family_tracker/restore.py",
+        str(source),
+        "restored",
+    ]
+    subprocess.run(command, cwd=folder, check=True, capture_output=True)
+    assert subprocess.run(command, cwd=folder, capture_output=True).returncode == 1
+    restored = ProfileStore(folder / "restored" / store.path.name)
+    restored.open()
+    assert restored.execute("list_profiles") == store.execute("list_profiles")
+    restored.close()

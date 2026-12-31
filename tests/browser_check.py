@@ -25,8 +25,9 @@ BOOT = """([language,dark])=>{
  window.calls=[];
  window.connect=(connected=true,admin=true)=>card.hass={connected,language,
  user:{id:admin?'test':'guest',is_admin:admin},themes:{darkMode:dark},config:{time_zone:'America/Toronto'},
- callWS:async msg=>{
-  if(msg.type!=='call_service'||msg.domain!=='family_tracker'||!msg.return_response)throw Error();
+ callApi:async (method,path,msg)=>{
+  if(method!=='POST'||path!=='family_tracker')throw Error();
+  if(!admin&&!window.allowed)throw {status_code:403};
   calls.push(msg.service);
   if(window.hold)await new Promise(resolve=>window.release=resolve);
   const r=await transport(msg);
@@ -207,8 +208,29 @@ def exercise(browser, store, output):
     a.locator("dialog button[type=submit]").click()
     ready(a)
     expect(a.locator("section")).to_contain_text("00:30:00")
-    a.evaluate("connect(true,false)")
-    expect(a.get_by_role("alert")).to_contain_text("administrateurs")
+    action(a, "backup").click()
+    a.locator("dialog button[type=submit]").click()
+    ready(a)
+    expect(a.get_by_role("status")).to_contain_text("Copie vérifiée")
+    action(a, "export_csv").click()
+    a.locator('[name="from_at"]').fill("2025-11-02T01:30")
+    a.locator('[name="until"]').fill("2026-01-01T00:00")
+    a.locator("dialog button[type=submit]").click()
+    expect(a.locator("dialog [role=alert]")).to_contain_text("répétée")
+    a.locator('[name="from_at"]').fill("2025-01-01T00:00")
+    with a.expect_download() as download:
+        a.locator("dialog button[type=submit]").click()
+    assert download.value.suggested_filename == "family-tracker.csv"
+    ready(a)
+    a.evaluate("window.allowed=true;connect(true,false)")
+    ready(a)
+    tap(a, "pick:0")
+    assert action(a, "create_profile").count() == 0
+    tap(a, "tab:history")
+    assert action(a, "export_csv").count() == action(a, "backup").count() == 0
+    a.evaluate("window.allowed=false")
+    tap(a, "refresh")
+    expect(a.get_by_role("alert")).to_contain_text("Accès refusé")
     assert not a.evaluate("localStorage.length||sessionStorage.length||card.pid")
     assert not errors, errors
 

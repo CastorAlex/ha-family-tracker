@@ -812,6 +812,9 @@ def test_sides_edit(activity):
         request_id="move",
     )["event"]
     assert changed["right_seconds"] == 15
+    changed = edit(activity, changed, "flip", flip_sides=True)
+    assert changed["left_seconds"] == 15 and changed["segments"][1]["id"] == cid
+    changed = edit(activity, changed, "unflip", flip_sides=True)
     merged = remove(activity, changed, "del", child_id=cid)["event"]
     assert len(merged["segments"]) == 1
     done = edit(activity, merged, "finish", end_at=at(50))
@@ -883,3 +886,70 @@ def test_recalculate_care(activity, store):
     assert activity("event_history", profile_id=other)["events"] == []
     remove(activity, pump, "delete")
     assert activity("care_summary", day="2025-01-01")["local_day"]["expressed_ml"] == 0
+
+
+def test_v5_restore_and_rollback(tmp_path):
+    from contextlib import closing
+
+    schema = sys.modules["storage_under_test.schema"]
+    path = tmp_path / "v5.sqlite3"
+    legacy(path)
+    with closing(sqlite3.connect(path)) as db, db:
+        for sql in (*schema.DDL, *schema.PRESSURE_DDL, *schema.CARE_DDL, schema.CARE_INDEX):
+            db.execute(sql)
+        db.execute("INSERT INTO care VALUES('s','a','nursing',?,NULL,2,NULL,NULL)", (at(0),))
+        db.execute("INSERT INTO sides VALUES('s',?,'left'),('s',?,'right')", (at(0), at(15)))
+        db.execute("PRAGMA user_version=5")
+        before = list(db.iterdump())
+    store = ProfileStore(path)
+    with patch.object(schema, "JOURNAL_DDL", [*schema.JOURNAL_DDL, "INVALID SQL"]):
+        with pytest.raises(StorageError):
+            store.open()
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert list(db.iterdump()) == before
+    store.open()
+    event = store.execute("event_history", {"profile_id": "a"})["events"][0]
+    assert event["id"] == "s" and event["revision"] == 2
+    assert len({seg["id"] for seg in event["segments"]}) == 2
+    store.close()
+    store.open()
+    assert (
+        store.execute("event_history", {"profile_id": "a"})["events"][0]["segments"]
+        == event["segments"]
+    )
+    store.close()
+    copies = list(tmp_path.glob("*.v5-*.bak"))
+    assert len(copies) == 2
+    for backup in copies:
+        with closing(sqlite3.connect(backup)) as src, closing(sqlite3.connect(":memory:")) as dest:
+            src.backup(dest)
+            assert list(dest.iterdump()) == before
+            assert dest.execute("PRAGMA user_version").fetchone()[0] == 5
+
+
+def test_midnight_point_duration_and_reopen(activity):
+    from datetime import datetime
+
+    sleep = activity(
+        "start_sleep", request_id="nap", at="2025-01-01T23:30Z", end_at="2025-01-02T01:00Z"
+    )["event"]
+    sleep = edit(activity, sleep, "shorter", end_at="2025-01-02T00:30Z")
+    activity(
+        "start_pump",
+        request_id="p",
+        at="2025-01-01T23:50Z",
+        end_at="2025-01-02T00:10Z",
+        volume_ml=50,
+    )
+    with patch.object(module.activities, "datetime", wraps=datetime) as clock:
+        clock.now.return_value = datetime.fromisoformat("2025-01-02T02:00Z")
+        today = activity("event_stats")
+        assert today["durations"]["sleep"] == 1800 and today["counts"]["sleep"] == 0
+        assert today["totals"]["pump_seconds"] == 600 and today["totals"]["expressed_ml"] == 0
+        assert all("volume_ml" not in point for point in today["points"])
+        assert activity("event_stats", window="24h")["totals"]["expressed_ml"] == 50
+        sleep = edit(activity, sleep, "reopen", end_at=None)
+        assert activity("event_stats")["durations"]["sleep"] == 7200
+        remove(activity, sleep, "remove")
+        assert activity("event_stats")["durations"]["sleep"] == 0

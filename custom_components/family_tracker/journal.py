@@ -150,7 +150,7 @@ def stats(db, pid, data, now, zone):
                 "segments",
                 "volume_ml",
             ):
-                if key in item:
+                if key in item and (key != "volume_ml" or started):
                     point[key] = item[key]
         points.append(point)
     movements = [

@@ -141,7 +141,7 @@ def update(db, row, patch, now):
             "pump": {"volume_ml"},
             "diaper": {"contents"},
             "movements": {"add_at"},
-            "nursing": {"add_at", "side"},
+            "nursing": {"add_at", "side", "flip_sides"},
         }.get(kind, set())
     )
     check_fields(patch, allowed)
@@ -183,6 +183,14 @@ def update(db, row, patch, now):
             "SELECT detail,volume_ml FROM care WHERE id=?", (uid,)
         ).fetchone()
         if kind == "nursing":
+            if "flip_sides" in patch:
+                if patch["flip_sides"] is not True or "add_at" in patch or "side" in patch:
+                    raise StorageError("invalid_changes")
+                db.execute(
+                    "UPDATE sides SET side=CASE side WHEN 'left' THEN 'right' "
+                    "ELSE 'left' END WHERE session_id=?",
+                    (uid,),
+                )
             if start != row["at_utc"]:
                 db.execute(
                     "UPDATE sides SET start_utc=? WHERE session_id=? AND start_utc=?",

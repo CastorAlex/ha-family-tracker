@@ -1,10 +1,10 @@
 # Family Tracker
 
-La version de développement 0.3.0 ajoute le suivi de la pression artérielle par profil (FT-06). Elle conserve les profils, les contractions et les séances de mouvements. Les actions sont disponibles en français et en anglais dans Outils de développement > Actions.
+La version de développement 0.5.0 regroupe les boires et le tire-lait (0.4, FT-07) ainsi que les couches et le sommeil (0.5, FT-08). Les actions sont disponibles en français et en anglais dans Outils de développement > Actions.
 
-**Essais isolés avec données fictives uniquement.** Avant le premier chargement, consulter le [guide 0.3, ses exemples et la procédure de retour arrière](docs/version-0.3.md). La migration sauvegarde la base SQLite et vérifie sa restauration avant de changer le schéma.
+**Essais isolés avec données fictives uniquement.** Consulter le [guide 0.4 et 0.5](docs/version-0.5.md) pour les exemples, la migration SQLite et le retour arrière.
 
-- [Versions](CHANGELOG.md), [séances et mouvements](docs/version-0.2.md) et [profils](docs/version-0.1.md)
+- [Notes de version](CHANGELOG.md), [pression](docs/version-0.3.md), [contractions et mouvements](docs/version-0.2.md) et [profils](docs/version-0.1.md)
 - [Consignes de développement](AGENTS.md), [spécifications](docs/specifications.md) et [backlog](docs/backlog.md)
 
 ## Livraison envisagée

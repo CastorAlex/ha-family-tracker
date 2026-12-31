@@ -166,3 +166,260 @@ add_blood_pressure:
       selector:
         text:
           multiline: true
+
+start_nursing:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    side:
+      required: true
+      selector:
+        select:
+          options: ["left", "right"]
+          translation_key: side
+    at:
+      selector:
+        text:
+    end_at:
+      selector:
+        text:
+
+switch_side:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    session_id:
+      required: true
+      selector:
+        text:
+    revision:
+      required: true
+      selector:
+        number:
+          mode: box
+          step: 1
+          min: 1
+    side:
+      required: true
+      selector:
+        select:
+          options: ["left", "right"]
+          translation_key: side
+    at:
+      selector:
+        text:
+
+stop_nursing:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    session_id:
+      required: true
+      selector:
+        text:
+    revision:
+      required: true
+      selector:
+        number:
+          mode: box
+          step: 1
+          min: 1
+    at:
+      selector:
+        text:
+
+add_bottle:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    milk_type:
+      required: true
+      selector:
+        select:
+          options: ["breast", "formula", "mixed"]
+          translation_key: milk_type
+    volume_ml:
+      required: true
+      selector:
+        number:
+          mode: box
+          step: 1
+          min: 1
+    at:
+      selector:
+        text:
+
+start_pump:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    at:
+      selector:
+        text:
+    end_at:
+      selector:
+        text:
+    volume_ml:
+      selector:
+        number:
+          mode: box
+          step: 1
+          min: 1
+
+stop_pump:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    session_id:
+      required: true
+      selector:
+        text:
+    revision:
+      required: true
+      selector:
+        number:
+          mode: box
+          step: 1
+          min: 1
+    volume_ml:
+      required: true
+      selector:
+        number:
+          mode: box
+          step: 1
+          min: 1
+    at:
+      selector:
+        text:
+
+care_history:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    kind:
+      selector:
+        select:
+          options: ["nursing", "bottle", "pump", "diaper", "sleep"]
+          translation_key: kind
+    limit:
+      selector:
+        number:
+          mode: box
+          step: 1
+          min: 1
+    offset:
+      selector:
+        number:
+          mode: box
+          step: 1
+          min: 0
+
+care_summary:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    day:
+      selector:
+        text:
+
+add_diaper:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    contents:
+      required: true
+      selector:
+        select:
+          options: ["urine", "stool", "both"]
+          translation_key: contents
+    at:
+      selector:
+        text:
+
+start_sleep:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    at:
+      selector:
+        text:
+    end_at:
+      selector:
+        text:
+
+stop_sleep:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    session_id:
+      required: true
+      selector:
+        text:
+    revision:
+      required: true
+      selector:
+        number:
+          mode: box
+          step: 1
+          min: 1
+    at:
+      selector:
+        text:

@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Créer un journal local pour le foyer. Version 0.3 réservée aux données fictives."
+        "description": "Créer un journal local pour le foyer. Version 0.5 réservée aux données fictives."
       }
     },
     "abort": {
@@ -190,6 +190,276 @@
           "description": "Facultative, 500 caractères au maximum."
         }
       }
+    },
+    "start_nursing": {
+      "name": "Commencer une tétée",
+      "description": "Commencer une tétée pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "side": {
+          "name": "Sein",
+          "description": "Choisir le côté à utiliser."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        },
+        "end_at": {
+          "name": "Heure de fin",
+          "description": "Seulement pour une séance terminée. Inclure le début et le volume si tire-lait."
+        }
+      }
+    },
+    "switch_side": {
+      "name": "Changer de sein",
+      "description": "Changer de sein pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "session_id": {
+          "name": "Identifiant de séance",
+          "description": "Utiliser event.id."
+        },
+        "revision": {
+          "name": "Révision",
+          "description": "Utiliser la dernière valeur de event.revision."
+        },
+        "side": {
+          "name": "Sein",
+          "description": "Choisir le côté à utiliser."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
+    },
+    "stop_nursing": {
+      "name": "Terminer une tétée",
+      "description": "Terminer une tétée pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "session_id": {
+          "name": "Identifiant de séance",
+          "description": "Utiliser event.id."
+        },
+        "revision": {
+          "name": "Révision",
+          "description": "Utiliser la dernière valeur de event.revision."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
+    },
+    "add_bottle": {
+      "name": "Enregistrer un biberon",
+      "description": "Enregistrer un biberon pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "milk_type": {
+          "name": "Type de lait",
+          "description": "Lait maternel, préparation ou mélange."
+        },
+        "volume_ml": {
+          "name": "Volume (ml)",
+          "description": "Volume mesuré en millilitres entiers."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
+    },
+    "start_pump": {
+      "name": "Démarrer le tire-lait",
+      "description": "Démarrer le tire-lait pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        },
+        "end_at": {
+          "name": "Heure de fin",
+          "description": "Seulement pour une séance terminée. Inclure le début et le volume si tire-lait."
+        },
+        "volume_ml": {
+          "name": "Volume (ml)",
+          "description": "Volume mesuré en millilitres entiers."
+        }
+      }
+    },
+    "stop_pump": {
+      "name": "Arrêter le tire-lait",
+      "description": "Arrêter le tire-lait pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "session_id": {
+          "name": "Identifiant de séance",
+          "description": "Utiliser event.id."
+        },
+        "revision": {
+          "name": "Révision",
+          "description": "Utiliser la dernière valeur de event.revision."
+        },
+        "volume_ml": {
+          "name": "Volume (ml)",
+          "description": "Volume mesuré en millilitres entiers."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
+    },
+    "care_history": {
+      "name": "Consulter le journal des soins",
+      "description": "Consulter le journal des soins pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "kind": {
+          "name": "Activité",
+          "description": "Omettre pour tous les soins."
+        },
+        "limit": {
+          "name": "Taille de page",
+          "description": "De 1 à 100, 25 par défaut."
+        },
+        "offset": {
+          "name": "Décalage",
+          "description": "Nombre de séances à sauter."
+        }
+      }
+    },
+    "care_summary": {
+      "name": "Obtenir le bilan des soins",
+      "description": "Retourne le jour local, les dernières 24 heures et les activités récentes.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "day": {
+          "name": "Date locale",
+          "description": "AAAA-MM-JJ, aujourd’hui par défaut."
+        }
+      }
+    },
+    "add_diaper": {
+      "name": "Enregistrer une couche",
+      "description": "Enregistrer une couche pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "contents": {
+          "name": "Contenu",
+          "description": "Urine, selles ou les deux."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
+    },
+    "start_sleep": {
+      "name": "Commencer le sommeil",
+      "description": "Commencer le sommeil pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        },
+        "end_at": {
+          "name": "Heure de fin",
+          "description": "Seulement pour une séance terminée. Inclure le début et le volume si tire-lait."
+        }
+      }
+    },
+    "stop_sleep": {
+      "name": "Terminer le sommeil",
+      "description": "Terminer le sommeil pour ce profil.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "session_id": {
+          "name": "Identifiant de séance",
+          "description": "Utiliser event.id."
+        },
+        "revision": {
+          "name": "Révision",
+          "description": "Utiliser la dernière valeur de event.revision."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
     }
   },
   "exceptions": {
@@ -252,6 +522,52 @@
     },
     "duplicate_time": {
       "message": "Ce profil a déjà une mesure à cette heure."
+    },
+    "invalid_side": {
+      "message": "Choisissez un autre sein."
+    },
+    "invalid_milk": {
+      "message": "Vérifiez le type de lait."
+    },
+    "invalid_volume": {
+      "message": "Entrez un nombre entier positif de ml."
+    },
+    "stale_revision": {
+      "message": "Actualisez la séance avant de réessayer."
+    },
+    "invalid_contents": {
+      "message": "Vérifiez le contenu de la couche."
+    }
+  },
+  "selector": {
+    "kind": {
+      "options": {
+        "nursing": "Tétée",
+        "bottle": "Biberon",
+        "pump": "Tire-lait",
+        "diaper": "Couche",
+        "sleep": "Sommeil"
+      }
+    },
+    "side": {
+      "options": {
+        "left": "Gauche",
+        "right": "Droit"
+      }
+    },
+    "milk_type": {
+      "options": {
+        "breast": "Lait maternel",
+        "formula": "Préparation",
+        "mixed": "Mélange"
+      }
+    },
+    "contents": {
+      "options": {
+        "urine": "Urine",
+        "stool": "Selles",
+        "both": "Les deux"
+      }
     }
   }
 }

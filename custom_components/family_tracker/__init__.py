@@ -1,44 +1,45 @@
-"""Family Tracker 0.7."""
+"""Family Tracker 1.0."""
 
 from pathlib import Path
 
+from homeassistant.components.http import KEY_HASS, KEY_HASS_USER, HomeAssistantView
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
-from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ServiceValidationError
 import probatio
 
-from .const import DATABASE_NAME, DOMAIN, SERVICES
+from .const import DATABASE_NAME, DOMAIN
 from .storage import ProfileStore, StorageError
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Open dedicated storage off the event loop and register profile actions."""
+    """Open dedicated storage off the event loop."""
     store = ProfileStore(Path(hass.config.path(DOMAIN, DATABASE_NAME)))
     try:
-        await hass.async_add_executor_job(store.open)
+        await hass.async_add_executor_job(store.open, entry.data.get("initialized", True))
     except StorageError as err:
         raise ConfigEntryError(translation_domain=DOMAIN, translation_key=err.code) from None
     entry.runtime_data = store
 
-    async def handle(call: ServiceCall):
-        # Fail closed for anonymous contexts, including unattended automations.
-        user = (
-            await hass.auth.async_get_user(call.context.user_id) if call.context.user_id else None
-        )
-        if user is None or not user.is_active or not user.is_admin:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="admin_required"
-            )
-        try:
-            return await hass.async_add_executor_job(
-                store.execute, call.service, dict(call.data), hass.config.time_zone
-            )
-        except StorageError as err:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key=err.code
-            ) from None
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "initialized": True})
+    hass.data[DOMAIN] = entry
 
+    async def stop(_event):
+        await hass.async_add_executor_job(store.close)
+
+    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop))
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Drain writes, block access, and retain all data on disk."""
+    hass.data.pop(DOMAIN, None)
+    await hass.async_add_executor_job(entry.runtime_data.close)
+    return True
+
+
+def _schemas():
     profile = {probatio.Required("profile_id"): str}
     write = {**profile, probatio.Required("request_id"): str}
     session = {**write, probatio.Required("session_id"): str}
@@ -114,25 +115,84 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     }
     for name in ("add_movement", "undo_movement", "stop_activity"):
         schemas[name] = {**schemas[name], probatio.Optional("revision"): int}
-    for service in SERVICES:
-        hass.services.async_register(
-            DOMAIN,
-            service,
-            handle,
-            schema=probatio.Schema(schemas[service]),
-            supports_response=SupportsResponse.ONLY,
+
+    schemas["backup"] = {}
+    schemas["export_csv"] = {
+        **profile,
+        probatio.Required("from_at"): str,
+        probatio.Required("until"): str,
+    }
+    return {name: probatio.Schema(schema) for name, schema in schemas.items()}
+
+
+SCHEMAS = _schemas()
+ADMIN = {"create_profile", "archive_profile", "rename_profile", "backup", "export_csv"}
+
+
+async def dispatch(hass, user_id, action, data):
+    entry = hass.data.get(DOMAIN)
+    user = await hass.auth.async_get_user(user_id) if user_id else None
+    if (
+        not entry
+        or not user
+        or not user.is_active
+        or user.system_generated
+        or (
+            not user.is_admin
+            and (action in ADMIN or user.id not in entry.options.get("members", []))
         )
+    ):
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="admin_required")
+    try:
+        if action not in SCHEMAS or not isinstance(data, dict):
+            raise StorageError("invalid_action")
+        args = SCHEMAS[action](data)
+        return await hass.async_add_executor_job(
+            entry.runtime_data.execute, action, args, hass.config.time_zone
+        )
+    except probatio.Invalid:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="invalid_request"
+        ) from None
+    except StorageError as err:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key=err.code) from None
 
-    async def stop(_event):
-        await hass.async_add_executor_job(store.close)
 
-    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop))
-    return True
+class PrivateView(HomeAssistantView):
+    url = "/api/family_tracker"
+    name = "api:family_tracker"
+    requires_auth = True
+
+    async def post(self, request):
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+        try:
+            body = await request.json()
+            if (
+                request.query_string
+                or not request.headers.get("Authorization", "").startswith("Bearer ")
+                or not isinstance(body, dict)
+                or set(body) != {"service", "service_data"}
+                or not isinstance(body["service"], str)
+            ):
+                return self.json({"error": "invalid_request"}, 400, headers)
+            result = await dispatch(
+                request.app[KEY_HASS],
+                request[KEY_HASS_USER].id,
+                body["service"],
+                body["service_data"],
+            )
+            return self.json({"response": result}, headers=headers)
+        except ServiceValidationError as err:
+            return self.json(
+                {"error": err.translation_key},
+                403 if err.translation_key == "admin_required" else 200,
+                headers,
+            )
+        except Exception:
+            # Never propagate request bodies, notes or validation details to the HTTP logger.
+            return self.json({"error": "invalid_request"}, 400, headers)
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Drain writes, remove actions, and retain all data on disk."""
-    for service in SERVICES:
-        hass.services.async_remove(DOMAIN, service)
-    await hass.async_add_executor_job(entry.runtime_data.close)
+async def async_setup(hass, config):
+    hass.http.register_view(PrivateView)
     return True

@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Créer un journal local pour le foyer. Version 0.7 réservée aux données fictives."
+        "description": "Créer un journal local privé. Les administrateurs peuvent gérer les accès."
       }
     },
     "abort": {
@@ -769,6 +769,17 @@
         "7d": "7 jours",
         "14d": "14 jours",
         "30d": "30 jours"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Accès au foyer",
+        "description": "Les comptes sélectionnés peuvent consulter, corriger et supprimer les données de TOUS les profils. Les administrateurs conservent tous les droits.",
+        "data": {
+          "members": "Comptes autorisés"
+        }
       }
     }
   }

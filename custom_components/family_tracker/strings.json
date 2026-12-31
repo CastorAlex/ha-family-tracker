@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Create a local household journal. Version 0.7 for synthetic data only."
+        "description": "Create a private local journal. Administrators can manage access."
       }
     },
     "abort": {
@@ -769,6 +769,17 @@
         "7d": "7 days",
         "14d": "14 days",
         "30d": "30 days"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Household access",
+        "description": "Selected users can read, edit and delete records for ALL profiles. Administrators retain full access.",
+        "data": {
+          "members": "Allowed accounts"
+        }
       }
     }
   }

@@ -1,4 +1,4 @@
-"""Constants for the seventh release."""
+"""Constants for the private installation."""
 
 DOMAIN = "family_tracker"
 SCHEMA_VERSION = 6

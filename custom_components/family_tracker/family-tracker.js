@@ -1,5 +1,13 @@
-// Family Tracker 0.7.0. Lovelace resource, no storage or external imports.
+// Family Tracker 1.0.0. Lovelace resource, no storage or external imports.
 const labels = {
+  download: "Téléchargement demandé|Download requested",
+  verified: "Copie vérifiée|Verified backup",
+  backup: "Sauvegarder la base|Back up database",
+  export_csv: "Exporter le profil en CSV|Export profile as CSV",
+  privateFile:
+    "Fichier privé. Conserver uniquement sur un appareil chiffré.|Private file. Keep only on an encrypted device.",
+  ambiguous:
+    "Heure répétée au changement d’heure. Choisissez une heure non ambiguë.|Repeated time during clock change. Choose an unambiguous time.",
   baby: "Bébé|Baby",
   health: "Grossesse et santé|Pregnancy & health",
   history: "Historique|History",
@@ -75,7 +83,7 @@ const labels = {
   offline: "Hors connexion|Offline",
   unknown: "Réponse non reçue. Réessayez la même commande.|No response. Retry the same command.",
   failed: "Lecture impossible. Actualisez.|Cannot load. Refresh.",
-  denied: "Accès réservé aux administrateurs.|Administrator access required.",
+  denied: "Accès refusé.|Access denied.",
   invalid: "Vérifiez les valeurs et les heures.|Check values and times.",
   stale:
     "Séance modifiée. Vérifiez les données actualisées.|Session changed. Review the refreshed data.",
@@ -218,6 +226,7 @@ class FamilyTracker extends HTMLElement {
   }
   reset() {
     this.epoch = (this.epoch || 0) + 1;
+    this.archive = [];
     this.profiles = [];
     this.pid = "";
     this.tab = "baby";
@@ -260,7 +269,21 @@ class FamilyTracker extends HTMLElement {
   connectedCallback() {
     this.clock = setInterval(() => this.tick(), 1000);
     this.poll = setInterval(() => {
-      if (!document.hidden && ["baby", "health"].includes(this.tab)) this.refresh();
+      if (document.hidden || this.busy || !this.online) return;
+      if (["baby", "health"].includes(this.tab) && !this.modal.open) this.refresh();
+      else if (!this.admin && !this.checking) {
+        const epoch = this.epoch;
+        this.checking = true;
+        this.api("list_profiles", {})
+          .catch((err) => {
+            if (epoch === this.epoch && err?.translation_key === "admin_required") {
+              this.reset();
+              this.notice = "denied";
+              this.render();
+            }
+          })
+          .finally(() => (this.checking = false));
+      }
     }, 6000);
     document.addEventListener("visibilitychange", this.visibility);
     this.refresh();
@@ -285,15 +308,14 @@ class FamilyTracker extends HTMLElement {
     let timer;
     try {
       const result = await Promise.race([
-        this.h.callWS({
-          type: "call_service",
-          domain: "family_tracker",
-          service,
-          service_data,
-          return_response: true,
+        this.h.callApi("POST", "family_tracker", { service, service_data }).catch((err) => {
+          if ([401, 403].includes(err?.status_code ?? err?.status))
+            throw { translation_key: "admin_required" };
+          throw err;
         }),
         new Promise((_, reject) => (timer = setTimeout(() => reject(new Error()), 15000))),
       ]);
+      if (result?.error) throw { translation_key: result.error };
       if (!result?.response) throw new Error();
       return result.response;
     } finally {
@@ -313,7 +335,7 @@ class FamilyTracker extends HTMLElement {
     if (
       !this.isConnected ||
       !this.online ||
-      !this.admin ||
+      !this.h?.user ||
       this.busy ||
       this.fetching ||
       this.modal.open
@@ -336,8 +358,10 @@ class FamilyTracker extends HTMLElement {
             ? await read("event_stats", { window: this.window })
             : await read("dashboard");
       if (seq !== this.epoch) return;
-      if (!profile_id) this.profiles = result.profiles.filter((p) => !p.archived_at);
-      else if (this.tab === "history") this.page = result;
+      if (!profile_id) {
+        this.profiles = result.profiles.filter((p) => !p.archived_at);
+        this.archive = this.admin ? result.profiles.filter((p) => p.archived_at) : [];
+      } else if (this.tab === "history") this.page = result;
       else if (this.tab === "stats") this.report = result;
       else {
         this.data = result;
@@ -365,7 +389,7 @@ class FamilyTracker extends HTMLElement {
     }
   }
   async write(service, args) {
-    if (!this.online || !this.admin || this.busy) return;
+    if (!this.online || !this.h?.user || this.busy) return;
     if (!this.pending)
       this.pending = {
         service,
@@ -461,7 +485,7 @@ class FamilyTracker extends HTMLElement {
     if (!this.h) return;
     const t = (k) => this.t(k),
       b = (...a) => this.button(...a);
-    if (!this.admin || this.notice === "denied") {
+    if (!this.h?.user || this.notice === "denied") {
       this.main.innerHTML = `<p role="alert">${t("denied")}</p>`;
       return;
     }
@@ -474,10 +498,10 @@ class FamilyTracker extends HTMLElement {
         : this.pending
           ? "unknown"
           : this.notice;
-    const error = status && !["ok", "sending", "loading"].includes(status);
+    const error = status && !["ok", "sending", "loading", "verified", "download"].includes(status);
     const tabs = ["baby", "health", "history", "stats"];
     const content = !this.pid
-      ? `<div class="stack panel"><h2>${t("select")}</h2>${this.profiles.map((p, i) => b("pick:" + i, p.label, "big")).join("")}${b("create_profile", t("create_profile"), "primary big", "plus")}</div>`
+      ? `<div class="stack panel"><h2>${t("select")}</h2>${this.profiles.map((p, i) => b("pick:" + i, p.label, "big")).join("")}${this.admin ? b("create_profile", t("create_profile"), "primary big", "plus") : ""}</div>`
       : this.tab === "history"
         ? this.history()
         : this.tab === "stats"
@@ -489,10 +513,10 @@ class FamilyTracker extends HTMLElement {
               : this.health();
     this.main.innerHTML = `<header>
    <select id="profile" aria-label="${t("profile")}" ${blocked ? "disabled" : ""}><option value="">${t("select")}</option>${this.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === this.pid ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select>
-   ${b("create_profile", "", "", "plus", blocked || !this.online)}${b("refresh", "", "", "refresh", this.busy || !this.online)}</header>
+   ${this.admin ? b("create_profile", "", "", "plus", blocked || !this.online) : ""}${b("refresh", "", "", "refresh", this.busy || !this.online)}</header>
    ${this.pid ? `<nav>${tabs.map((k) => `<button data-action="tab:${k}" aria-pressed="${k === this.tab}" ${blocked ? "disabled" : ""}>${icon(k)}${k === "health" ? (this.langIndex ? "Health" : "Santé") : k === "stats" ? "Stats" : t(k)}</button>`).join("")}</nav>` : ""}
    <div class="status ${error ? "error" : ""}" role="${error ? "alert" : "status"}">${status ? t(status) : ""}${this.pending && !this.busy && this.online ? b("retry", t("retry"), "primary") : ""}</div>
-   <section ${blocked || !this.online ? "inert" : ""}>${content}</section>`;
+   <section ${blocked || !this.online ? "inert" : ""}>${content}${this.admin && (this.tab === "history" || !this.pid) ? `<div class="stack panel">${b("backup", t("backup"))}${this.pid || this.archive.length ? b("export_csv", t("export_csv")) : ""}</div>` : ""}</section>`;
     if (focus?.dataset.action)
       this.main
         .querySelector(`[data-action="${focus.dataset.action}"]`)
@@ -669,7 +693,7 @@ class FamilyTracker extends HTMLElement {
     this.refresh();
   }
   act(action) {
-    if (!this.admin || !this.online || this.busy) return;
+    if (!this.h?.user || !this.online || this.busy) return;
     if (action === "retry" && this.pending) return this.write();
     if (action === "refresh") {
       this.notice = "";
@@ -742,6 +766,40 @@ class FamilyTracker extends HTMLElement {
       return this.write(key, target(this.openEvent("movements")));
     this.form(key);
   }
+  async transfer(mode, args) {
+    if (this.busy || this.pending || !this.admin || !this.online) return;
+    const seq = ++this.epoch;
+    this.fetching = false;
+    this.busy = true;
+    this.modal.close();
+    this.render();
+    try {
+      const result = await this.api(mode, args);
+      if (this.epoch !== seq) return;
+      if (mode === "export_csv") {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([result.csv], { type: "text/csv;charset=utf-8" }));
+        a.download = "family-tracker.csv";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      }
+      this.notice = mode === "backup" ? "verified" : "download";
+    } catch (err) {
+      if (seq !== this.epoch) return;
+      if (err?.translation_key === "admin_required") {
+        this.reset();
+        this.notice = "denied";
+        this.render();
+        return;
+      }
+      this.notice = "failed";
+    } finally {
+      if (seq === this.epoch) {
+        this.busy = false;
+        this.render();
+      }
+    }
+  }
   form(mode, e, child, pastKind) {
     const t = (k) => this.t(k),
       past = mode === "past",
@@ -771,7 +829,13 @@ class FamilyTracker extends HTMLElement {
     const dateField = (name, value, req, label) =>
       input(name, "datetime-local", value ? local(value) : "", req, label);
     const point = ["bottle", "diaper", "blood_pressure"].includes(kind);
-    if (filter) {
+    if (mode === "backup" || mode === "export_csv") {
+      fields.push(`<p>${t("privateFile")}</p>`);
+      if (mode === "export_csv") {
+        dateField("from_at", null, true, "from");
+        dateField("until", null, true, "to");
+      }
+    } else if (filter) {
       select("kind", ["all", ...kinds], this.filters.kind, "type");
       dateField("from_at", this.filters.from_at, false, "from");
       dateField("until", this.filters.until, false, "to");
@@ -832,6 +896,9 @@ class FamilyTracker extends HTMLElement {
       const at = (value) => {
         const d = new Date(value);
         if (!value.includes("T") || !local(d).startsWith(value.slice(0, 16))) throw Error();
+        const delta = new Date(+d + 86400000).getTimezoneOffset() - d.getTimezoneOffset();
+        if (delta > 0 && local(new Date(+d + delta * 60000)) === local(d))
+          throw new Error("ambiguous");
         return d.toISOString();
       };
       try {
@@ -852,6 +919,11 @@ class FamilyTracker extends HTMLElement {
               .split(/\n/)
               .map((s) => at(s.trim()));
           else if (v !== "all" || k !== "kind") values[k] = v.trim();
+        }
+        if (mode === "backup") return this.transfer(mode, {});
+        if (mode === "export_csv") {
+          if (values.from_at >= values.until) return warn("invalid");
+          return this.transfer(mode, { profile_id: this.pid, ...values });
         }
         if (filter) {
           if (values.from_at && values.until && values.from_at >= values.until)
@@ -879,8 +951,8 @@ class FamilyTracker extends HTMLElement {
         if (kind === "contraction" || kind === "movements")
           return this.write("add_session", { kind, ...values });
         return this.write((point ? "add_" : "start_") + kind, values);
-      } catch {
-        warn("invalid");
+      } catch (err) {
+        warn(err.message === "ambiguous" ? "ambiguous" : "invalid");
       }
     };
     if (!this.modal.open) this.modal.showModal();

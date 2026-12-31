@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.6.0, développement
+
+- FT-09 unifie les huit types de suivi dans un historique filtré par profil, type et période avec curseur de pagination.
+- Les corrections et les suppressions confirmées utilisent la révision de la séance ou de l’entrée. Les mouvements et segments gardent leurs propres identifiants.
+- Les bilans distinguent les débuts des durées dans le jour civil ou les dernières 24 heures, 7, 14 ou 30 journées de 24 heures.
+- Le schéma 6 indexe les entrées existantes après vérification de la restauration. [Guide et retour arrière](docs/version-0.6.md).
+
 ## 0.5.0, développement
 
 - FT-08 ajoute les couches et le sommeil persistant. Une couche mixte compte une fois et alimente les deux sous-totaux.

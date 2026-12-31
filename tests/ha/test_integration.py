@@ -107,6 +107,20 @@ async def test_actions_deny_unauthorized(hass, hass_read_only_user, identity):
         ("undo_movement", dict(profile_id="a", session_id="s", request_id="4")),
         ("get_history", dict(profile_id="a", kind="contraction")),
         ("care_history", dict(profile_id="a")),
+        ("event_history", dict(profile_id="a")),
+        ("event_stats", dict(profile_id="a")),
+        (
+            "add_session",
+            dict(profile_id="a", request_id="s", kind="contraction", at="a", end_at="b"),
+        ),
+        (
+            "update_event",
+            dict(profile_id="a", event_id="e", revision=1, request_id="u", changes={"at": "a"}),
+        ),
+        (
+            "delete_event",
+            dict(profile_id="a", event_id="e", revision=1, request_id="d", confirm=True),
+        ),
         ("add_diaper", dict(profile_id="a", request_id="d", contents="both")),
         ("start_sleep", dict(profile_id="a", request_id="nap")),
         ("stop_sleep", dict(profile_id="a", request_id="awake", session_id="s", revision=1)),
@@ -306,3 +320,44 @@ async def test_sleep_and_diaper_service(hass, hass_admin_user, hass_owner_user):
         at="2025-03-09T03:15-04:00",
     )
     assert result["event"]["duration_seconds"] == 1800
+
+
+async def test_correct_then_delete(hass, hass_admin_user, hass_owner_user):
+    entry = await setup(hass)
+
+    async def call(user, name, **data):
+        return await hass.services.async_call(
+            DOMAIN,
+            name,
+            data,
+            blocking=True,
+            return_response=True,
+            context=Context(user_id=user.id),
+        )
+
+    pid = (await call(hass_admin_user, "create_profile", label="Fiction"))["profile"]["id"]
+    event = (
+        await call(
+            hass_admin_user,
+            "add_session",
+            profile_id=pid,
+            request_id="a",
+            kind="movements",
+            at="2025-01-01T10:00Z",
+            end_at="2025-01-01T10:05Z",
+            movements=["2025-01-01T10:01Z"],
+        )
+    )["event"]
+    target = dict(profile_id=pid, event_id=event["id"], revision=event["revision"])
+    change = dict(**target, request_id="b", changes={"end_at": "2025-01-01T10:03Z"})
+    updated = await call(hass_owner_user, "update_event", **change)
+    assert updated["event"]["duration_seconds"] == 180
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert await call(hass_owner_user, "update_event", **change) == updated
+    with pytest.raises(ServiceValidationError) as err:
+        await call(hass_admin_user, "delete_event", **target, request_id="c", confirm=True)
+    assert err.value.translation_key == "stale_revision"
+    target["revision"] = updated["event"]["revision"]
+    await call(hass_admin_user, "delete_event", **target, request_id="d", confirm=True)
+    assert not (await call(hass_admin_user, "event_history", profile_id=pid))["events"]
+    assert not (await call(hass_admin_user, "event_stats", profile_id=pid))["points"]

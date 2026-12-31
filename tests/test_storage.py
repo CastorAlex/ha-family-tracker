@@ -71,7 +71,7 @@ def test_missing_and_archived_profile(store):
         store.execute("rename_profile", {"profile_id": profile["id"], "label": "Fictif 2"})
 
 
-@pytest.mark.parametrize("version", [0, 6, 999])
+@pytest.mark.parametrize("version", [0, 7, 999])
 def test_unknown_schema_unchanged(tmp_path, version):
     path = tmp_path / "db.sqlite3"
     with sqlite3.connect(path) as db:
@@ -161,7 +161,7 @@ def test_translation_keys_and_versions():
     assert en == json.loads((PACKAGE / "strings.json").read_text(encoding="utf-8"))
     assert en["services"].keys() == fr["services"].keys()
     assert en["exceptions"].keys() == fr["exceptions"].keys()
-    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "0.5.0"
+    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "0.6.0"
     for language in (en, fr):
         assert language["config"]["step"]["user"]["description"]
         for service in language["services"].values():
@@ -468,7 +468,7 @@ def test_upgrade_v2_and_restore(tmp_path):
     rows = store.execute("get_history", dict(profile_id="a", kind="movements"))["sessions"]
     assert rows[0]["movements_utc"] == [at(1)] and rows[0]["end_utc"] is None
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 6
         assert db.execute("SELECT * FROM requests").fetchall() == [("key", "command", "{}")]
     store.close()
     copies = list(tmp_path.glob("*.v2-*.bak"))
@@ -681,3 +681,275 @@ def test_upgrade_v4(tmp_path):
             list(copy.iterdump()) == before
             and copy.execute("PRAGMA user_version").fetchone()[0] == 4
         )
+
+
+def edit(call, event, key, **changes):
+    return call(
+        "update_event",
+        event_id=event["id"],
+        revision=event["revision"],
+        request_id=key,
+        changes=changes,
+    )["event"]
+
+
+def remove(call, event, key, **extra):
+    return call(
+        "delete_event",
+        event_id=event["id"],
+        revision=event["revision"],
+        request_id=key,
+        confirm=True,
+        **extra,
+    )
+
+
+def test_journal_pagination(activity, store):
+    for n in range(5):
+        measure(activity, str(n), n)
+    args = dict(kind="blood_pressure", from_at=at(1), until=at(4), limit=2)
+    page = activity("event_history", **args)
+    assert [x["at_utc"][17:19] for x in page["events"]] == ["03", "02"]
+    measure(activity, "late", 1.5)
+    store.close()
+    store.open()
+    tail = activity("event_history", **args, cursor=page["next_cursor"])
+    assert len(tail["events"]) == 1 and tail["next_cursor"] is None
+    updated = edit(activity, tail["events"][0], "edit", pulse=70, note="Fiction", systolic=124)
+    assert updated["pulse"] == 70 and updated["systolic"] == 124
+    with pytest.raises(StorageError, match="invalid_cursor"):
+        activity("event_history", **args, cursor=page["next_cursor"])
+    with pytest.raises(StorageError, match="duplicate_time"):
+        edit(activity, updated, "time", at=at(2))
+    with pytest.raises(StorageError, match="invalid_reading"):
+        edit(activity, updated, "bad", pulse=-1)
+    assert edit(activity, updated, "clear", pulse=None)["pulse"] is None
+
+
+def test_revision_delete_replay(activity, store):
+    event = activity("add_bottle", volume_ml=25, milk_type="formula", request_id="s", at=at(0))[
+        "event"
+    ]
+
+    def attempt(n):
+        try:
+            return edit(activity, event, str(n), volume_ml=45, milk_type="mixed")
+        except StorageError as exc:
+            assert exc.code == "stale_revision"
+
+    with ThreadPoolExecutor(2) as pool:
+        (winner,) = [x for x in pool.map(attempt, [1, 2]) if x]
+    assert activity("care_summary", day="2025-01-01")["local_day"]["bottle_ml"] == 45
+    for confirm in [False, 1, "true"]:
+        with pytest.raises(StorageError, match="confirm_delete"):
+            activity(
+                "delete_event",
+                event_id=winner["id"],
+                revision=winner["revision"],
+                request_id="x",
+                confirm=confirm,
+            )
+    with pytest.raises(StorageError, match="stale_revision"):
+        remove(activity, event, "old")
+    result = remove(activity, winner, "d")
+    store.close()
+    store.open()
+    assert remove(activity, winner, "d") == result
+    assert not activity("event_history")["events"]
+    assert activity("care_summary", day="2025-01-01")["local_day"]["feed_count"] == 0
+
+
+def test_children_and_rollback(activity, store):
+    session = activity(
+        "add_session",
+        kind="movements",
+        at=at(0),
+        end_at=at(60),
+        movements=[at(10), at(20)],
+        request_id="s",
+    )["event"]
+    with pytest.raises(StorageError, match="invalid_time"):
+        edit(activity, session, "bad", end_at=at(15))
+    cid = session["movements"][0]["id"]
+    updated = activity(
+        "update_event",
+        event_id=session["id"],
+        revision=session["revision"],
+        child_id=cid,
+        changes={"at": at(12)},
+        request_id="a",
+    )["event"]
+    assert updated["movements"][0]["id"] == cid and updated["count"] == 2
+    updated = remove(activity, updated, "b", child_id=cid)["event"]
+    assert updated["count"] == 1
+    updated = edit(activity, updated, "extra", add_at=at(25))
+    assert updated["count"] == 2
+    remove(activity, updated, "all")
+    with sqlite3.connect(store.path) as db:
+        assert not db.execute("SELECT * FROM movements").fetchall()
+        assert not db.execute("SELECT * FROM children").fetchall()
+
+
+def test_sides_edit(activity):
+    start = activity("start_nursing", side="left", at=at(0), request_id="s")["event"]
+    for i, side in enumerate(["right", "left"], 1):
+        activity(
+            "switch_side",
+            session_id=start["id"],
+            revision=i,
+            side=side,
+            at=at(i * 10),
+            request_id=str(i),
+        )
+    event = activity("event_history")["events"][0]
+    cid = event["segments"][1]["id"]
+    changed = activity(
+        "update_event",
+        event_id=event["id"],
+        revision=3,
+        child_id=cid,
+        changes={"at": at(5)},
+        request_id="move",
+    )["event"]
+    assert changed["right_seconds"] == 15
+    changed = edit(activity, changed, "flip", flip_sides=True)
+    assert changed["left_seconds"] == 15 and changed["segments"][1]["id"] == cid
+    changed = edit(activity, changed, "unflip", flip_sides=True)
+    merged = remove(activity, changed, "del", child_id=cid)["event"]
+    assert len(merged["segments"]) == 1
+    done = edit(activity, merged, "finish", end_at=at(50))
+    assert done["left_seconds"] == 50
+    remove(activity, done, "delete")
+    assert not activity("care_history")["events"]
+
+
+def test_contraction_recalculate(activity):
+    for i in (0, 120, 60):
+        activity("add_session", kind="contraction", at=at(i), end_at=at(i + 20), request_id=str(i))
+    latest, middle, first = activity("event_history")["events"]
+    assert latest["interval_seconds"] == 60
+    with pytest.raises(StorageError, match="overlap"):
+        edit(activity, middle, "bad", end_at=at(130))
+    moved = edit(activity, middle, "m", at=at(50))
+    assert activity("event_history")["events"][0]["interval_seconds"] == 70
+    remove(activity, moved, "d")
+    assert activity("event_history")["events"][0]["average_seconds"] == 120
+    with pytest.raises(StorageError, match="overlap"):
+        edit(activity, first, "open", end_at=None)
+
+
+@pytest.mark.parametrize(
+    "day,begin,finish,hours",
+    [
+        ("2025-03-09", "2025-03-09T00:00-05:00", "2025-03-09T23:30-04:00", 22.5),
+        ("2025-11-02", "2025-11-02T00:00-04:00", "2025-11-02T23:30-05:00", 24.5),
+    ],
+)
+def test_stats_windows(store, day, begin, finish, hours):
+    from datetime import UTC, datetime, timedelta
+
+    pid = store.execute("create_profile", {"label": "Fiction"})["profile"]["id"]
+    start = datetime.fromisoformat(begin) - timedelta(minutes=30)
+    store.execute("start_sleep", dict(profile_id=pid, at=start.isoformat(), request_id="nap"))
+    for i, t in enumerate((begin, finish)):
+        store.execute("add_diaper", dict(profile_id=pid, contents="both", at=t, request_id=str(i)))
+    with patch.object(module.activities, "datetime", wraps=datetime) as clock:
+        clock.now.return_value = datetime.fromisoformat(finish).astimezone(UTC)
+
+        def report(w):
+            return store.execute("event_stats", dict(profile_id=pid, window=w), "America/Toronto")
+
+        today = report("today")
+        assert today["from_utc"].startswith(day)
+        assert today["counts"]["sleep"] == 0 and today["counts"]["diaper"] == 1
+        assert today["durations"]["sleep"] == hours * 3600
+        assert report("24h")["totals"]["sleep_seconds"] == min(24, hours + 0.5) * 3600
+        for days in (7, 14, 30):
+            result = report(f"{days}d")
+            assert datetime.fromisoformat(result["from_utc"]) == clock.now.return_value - timedelta(
+                days=days
+            )
+            assert result["counts"]["sleep"] == 1
+
+
+def test_recalculate_care(activity, store):
+    diaper = activity("add_diaper", request_id="d", contents="both")["event"]
+    pump = activity("start_pump", request_id="p", at=at(0), end_at=at(10), volume_ml=50)["event"]
+    pump = edit(activity, pump, "new", volume_ml=100)
+    assert activity("care_summary", day="2025-01-01")["local_day"]["expressed_ml"] == 100
+    diaper = edit(activity, diaper, "urine", contents="urine")
+    totals = activity("event_stats", window="24h")["totals"]
+    assert totals["diaper_count"] == totals["urine_count"] == 1 and totals["stool_count"] == 0
+    other = store.execute("create_profile", {"label": "Other"})["profile"]["id"]
+    with pytest.raises(StorageError, match="event_missing"):
+        remove(activity, diaper, "wrong", profile_id=other)
+    assert activity("event_history", profile_id=other)["events"] == []
+    remove(activity, pump, "delete")
+    assert activity("care_summary", day="2025-01-01")["local_day"]["expressed_ml"] == 0
+
+
+def test_v5_restore_and_rollback(tmp_path):
+    from contextlib import closing
+
+    schema = sys.modules["storage_under_test.schema"]
+    path = tmp_path / "v5.sqlite3"
+    legacy(path)
+    with closing(sqlite3.connect(path)) as db, db:
+        for sql in (*schema.DDL, *schema.PRESSURE_DDL, *schema.CARE_DDL, schema.CARE_INDEX):
+            db.execute(sql)
+        db.execute("INSERT INTO care VALUES('s','a','nursing',?,NULL,2,NULL,NULL)", (at(0),))
+        db.execute("INSERT INTO sides VALUES('s',?,'left'),('s',?,'right')", (at(0), at(15)))
+        db.execute("PRAGMA user_version=5")
+        before = list(db.iterdump())
+    store = ProfileStore(path)
+    with patch.object(schema, "JOURNAL_DDL", [*schema.JOURNAL_DDL, "INVALID SQL"]):
+        with pytest.raises(StorageError):
+            store.open()
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert list(db.iterdump()) == before
+    store.open()
+    event = store.execute("event_history", {"profile_id": "a"})["events"][0]
+    assert event["id"] == "s" and event["revision"] == 2
+    assert len({seg["id"] for seg in event["segments"]}) == 2
+    store.close()
+    store.open()
+    assert (
+        store.execute("event_history", {"profile_id": "a"})["events"][0]["segments"]
+        == event["segments"]
+    )
+    store.close()
+    copies = list(tmp_path.glob("*.v5-*.bak"))
+    assert len(copies) == 2
+    for backup in copies:
+        with closing(sqlite3.connect(backup)) as src, closing(sqlite3.connect(":memory:")) as dest:
+            src.backup(dest)
+            assert list(dest.iterdump()) == before
+            assert dest.execute("PRAGMA user_version").fetchone()[0] == 5
+
+
+def test_midnight_point_duration_and_reopen(activity):
+    from datetime import datetime
+
+    sleep = activity(
+        "start_sleep", request_id="nap", at="2025-01-01T23:30Z", end_at="2025-01-02T01:00Z"
+    )["event"]
+    sleep = edit(activity, sleep, "shorter", end_at="2025-01-02T00:30Z")
+    activity(
+        "start_pump",
+        request_id="p",
+        at="2025-01-01T23:50Z",
+        end_at="2025-01-02T00:10Z",
+        volume_ml=50,
+    )
+    with patch.object(module.activities, "datetime", wraps=datetime) as clock:
+        clock.now.return_value = datetime.fromisoformat("2025-01-02T02:00Z")
+        today = activity("event_stats")
+        assert today["durations"]["sleep"] == 1800 and today["counts"]["sleep"] == 0
+        assert today["totals"]["pump_seconds"] == 600 and today["totals"]["expressed_ml"] == 0
+        assert all("volume_ml" not in point for point in today["points"])
+        assert activity("event_stats", window="24h")["totals"]["expressed_ml"] == 50
+        sleep = edit(activity, sleep, "reopen", end_at=None)
+        assert activity("event_stats")["durations"]["sleep"] == 7200
+        remove(activity, sleep, "remove")
+        assert activity("event_stats")["durations"]["sleep"] == 0

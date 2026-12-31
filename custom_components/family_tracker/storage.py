@@ -40,7 +40,8 @@ class ProfileStore:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 marker = self.path.with_suffix(".initialized")
                 if not self.path.exists() and (
-                    marker.exists() or any(self.path.parent.glob(self.path.name + ".v[1234]-*.bak"))
+                    marker.exists()
+                    or any(self.path.parent.glob(self.path.name + ".v[12345]-*.bak"))
                 ):
                     raise StorageError("invalid_database")
                 try:
@@ -83,7 +84,14 @@ class ProfileStore:
                     db.execute(
                         "BEGIN"
                         if action
-                        in ("list_profiles", "get_history", "care_history", "care_summary")
+                        in (
+                            "event_history",
+                            "event_stats",
+                            "list_profiles",
+                            "get_history",
+                            "care_history",
+                            "care_summary",
+                        )
                         else "BEGIN IMMEDIATE"
                     )
                     if db.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:

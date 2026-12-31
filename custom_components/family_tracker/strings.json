@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Create a local household journal. Version 0.5 for synthetic data only."
+        "description": "Create a local household journal. Version 0.6 for synthetic data only."
       }
     },
     "abort": {
@@ -460,6 +460,140 @@
           "description": "ISO 8601 with UTC offset. Leave blank for now."
         }
       }
+    },
+    "event_history": {
+      "name": "Browse history",
+      "description": "Filter starts by profile, type and time.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Activity type."
+        },
+        "from_at": {
+          "name": "From",
+          "description": "Inclusive ISO time with offset."
+        },
+        "until": {
+          "name": "Until",
+          "description": "Exclusive ISO time with offset."
+        },
+        "limit": {
+          "name": "Page size",
+          "description": "1 to 100, default 25."
+        },
+        "cursor": {
+          "name": "Cursor",
+          "description": "Reuse next_cursor with unchanged filters."
+        }
+      }
+    },
+    "event_stats": {
+      "name": "Activity statistics",
+      "description": "Read counts, intersected durations and chart data.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "window": {
+          "name": "Window",
+          "description": "Local day or rolling period."
+        }
+      }
+    },
+    "add_session": {
+      "name": "Log a past session",
+      "description": "Record a finished contraction or movement session.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Activity type."
+        },
+        "at": {
+          "name": "Start",
+          "description": "ISO time with offset."
+        },
+        "end_at": {
+          "name": "End",
+          "description": "ISO time with offset."
+        },
+        "movements": {
+          "name": "Movement times",
+          "description": "Ordered ISO times with offset."
+        }
+      }
+    },
+    "update_event": {
+      "name": "Correct an entry",
+      "description": "Change an entry or one child at its current revision.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "event_id": {
+          "name": "Event ID",
+          "description": "Use the parent entry ID."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Current parent revision."
+        },
+        "child_id": {
+          "name": "Child ID",
+          "description": "Optional movement or segment ID."
+        },
+        "changes": {
+          "name": "Changes",
+          "description": "Provide changed fields only."
+        }
+      }
+    },
+    "delete_event": {
+      "name": "Delete an entry",
+      "description": "Deleting a session removes all its children.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "event_id": {
+          "name": "Event ID",
+          "description": "Use the parent entry ID."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Current parent revision."
+        },
+        "child_id": {
+          "name": "Child ID",
+          "description": "Optional movement or segment ID."
+        },
+        "confirm": {
+          "name": "Confirm deletion",
+          "description": "Required. Check the entry and its children first."
+        }
+      }
     }
   },
   "exceptions": {
@@ -533,10 +667,31 @@
       "message": "Enter a positive whole volume in ml."
     },
     "stale_revision": {
-      "message": "Refresh the session before retrying."
+      "message": "Refresh the entry before retrying."
     },
     "invalid_contents": {
       "message": "Check diaper contents."
+    },
+    "event_missing": {
+      "message": "Entry not found for this profile."
+    },
+    "invalid_cursor": {
+      "message": "Restart the history search."
+    },
+    "invalid_window": {
+      "message": "Choose a valid period."
+    },
+    "invalid_changes": {
+      "message": "Check the fields for this activity."
+    },
+    "confirm_delete": {
+      "message": "Confirm deletion explicitly."
+    },
+    "first_segment": {
+      "message": "Edit the start or delete the whole session."
+    },
+    "overlap": {
+      "message": "The session overlaps another session."
     }
   },
   "selector": {
@@ -567,6 +722,27 @@
         "urine": "Urine",
         "stool": "Stool",
         "both": "Both"
+      }
+    },
+    "journal_kind": {
+      "options": {
+        "contraction": "Contraction",
+        "movements": "Movements",
+        "blood_pressure": "Blood pressure",
+        "nursing": "Nursing",
+        "bottle": "Bottle",
+        "pump": "Pumping",
+        "diaper": "Diaper",
+        "sleep": "Sleep"
+      }
+    },
+    "journal_window": {
+      "options": {
+        "today": "Today",
+        "24h": "24 hours",
+        "7d": "7 days",
+        "14d": "14 days",
+        "30d": "30 days"
       }
     }
   }

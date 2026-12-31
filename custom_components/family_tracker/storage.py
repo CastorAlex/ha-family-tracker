@@ -40,7 +40,7 @@ class ProfileStore:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 marker = self.path.with_suffix(".initialized")
                 if not self.path.exists() and (
-                    marker.exists() or any(self.path.parent.glob(self.path.name + ".v[12]-*.bak"))
+                    marker.exists() or any(self.path.parent.glob(self.path.name + ".v[123]-*.bak"))
                 ):
                     raise StorageError("invalid_database")
                 try:
@@ -70,7 +70,7 @@ class ProfileStore:
             raise StorageError("invalid_label")
         return label.strip()
 
-    def execute(self, action, data=None):
+    def execute(self, action, data=None, zone="UTC"):
         """Execute a whitelisted operation; return only after durable commit."""
         data = data or {}
         with self._lock:
@@ -81,12 +81,15 @@ class ProfileStore:
                 with closing(self._connect(existing=True)) as db, db:
                     db.execute("PRAGMA foreign_keys=ON")
                     db.execute(
-                        "BEGIN" if action in ("list_profiles", "get_history") else "BEGIN IMMEDIATE"
+                        "BEGIN"
+                        if action
+                        in ("list_profiles", "get_history", "care_history", "care_summary")
+                        else "BEGIN IMMEDIATE"
                     )
                     if db.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
                         raise StorageError("unsupported_schema")
                     if action in ACTIVITIES:
-                        return activities.execute(db, action, data)
+                        return activities.execute(db, action, data, zone)
                     if action == "list_profiles":
                         return {
                             "profiles": [
@@ -118,7 +121,8 @@ class ProfileStore:
                             )
                         elif row["archived_at"] is None:
                             if db.execute(
-                                "SELECT 1 FROM sessions WHERE profile_id=? AND end_utc IS NULL",
+                                "SELECT 1 FROM sessions WHERE profile_id=?1 AND end_utc IS NULL "
+                                "UNION SELECT 1 FROM care WHERE profile_id=?1 AND end_utc IS NULL",
                                 (profile_id,),
                             ).fetchone():
                                 raise StorageError("already_open")

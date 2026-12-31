@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import json
 from uuid import uuid4
 
-from . import pressure
+from . import care, pressure
 from .schema import StorageError
 
 
@@ -56,12 +56,14 @@ def describe(db, row, now):
     return item
 
 
-def execute(db, action, data):
+def execute(db, action, data, zone="UTC"):
     now = datetime.now(UTC)
     pid = data.get("profile_id")
     profile = db.execute("SELECT archived_at FROM profiles WHERE id=?", (pid,)).fetchone()
     if not profile:
         raise StorageError("profile_not_found")
+    if action in ("care_history", "care_summary"):
+        return care.read(db, action, pid, data, now, zone)
     kind = data.get("kind")
     if (
         action in ("start_activity", "get_history")
@@ -101,6 +103,10 @@ def execute(db, action, data):
     if profile[0] is not None:
         raise StorageError("profile_archived")
     at = instant(data.get("at"), now).isoformat(timespec="microseconds")
+    if action in care.COMMANDS:
+        result = care.write(db, action, pid, data, at, now)
+        db.execute("INSERT INTO requests VALUES(?,?,?)", (key, command, json.dumps(result)))
+        return result
     if action == "add_blood_pressure":
         return pressure.record(db, pid, at, data, key, command)
     if action == "start_activity":

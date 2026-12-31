@@ -71,7 +71,7 @@ def test_missing_and_archived_profile(store):
         store.execute("rename_profile", {"profile_id": profile["id"], "label": "Fictif 2"})
 
 
-@pytest.mark.parametrize("version", [0, 4, 999])
+@pytest.mark.parametrize("version", [0, 5, 999])
 def test_unknown_schema_unchanged(tmp_path, version):
     path = tmp_path / "db.sqlite3"
     with sqlite3.connect(path) as db:
@@ -161,7 +161,7 @@ def test_translation_keys_and_versions():
     assert en == json.loads((PACKAGE / "strings.json").read_text(encoding="utf-8"))
     assert en["services"].keys() == fr["services"].keys()
     assert en["exceptions"].keys() == fr["exceptions"].keys()
-    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "0.3.0"
+    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "0.4.0"
     for language in (en, fr):
         assert language["config"]["step"]["user"]["description"]
         for service in language["services"].values():
@@ -468,7 +468,7 @@ def test_upgrade_v2_and_restore(tmp_path):
     rows = store.execute("get_history", dict(profile_id="a", kind="movements"))["sessions"]
     assert rows[0]["movements_utc"] == [at(1)] and rows[0]["end_utc"] is None
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 4
         assert db.execute("SELECT * FROM requests").fetchall() == [("key", "command", "{}")]
     store.close()
     copies = list(tmp_path.glob("*.v2-*.bak"))
@@ -481,3 +481,99 @@ def test_upgrade_v2_and_restore(tmp_path):
             src.backup(restored)
             assert restored.execute("PRAGMA user_version").fetchone()[0] == 2
             assert list(restored.iterdump()) == before
+
+
+def test_nursing_race_and_feeds(activity, store):
+    sid = activity("start_nursing", side="left", at=at(0), request_id="s")["event"]["id"]
+
+    def change(key):
+        try:
+            return activity(
+                "switch_side", session_id=sid, side="right", revision=1, at=at(60), request_id=key
+            )
+        except StorageError as err:
+            assert err.code == "stale_revision"
+
+    with ThreadPoolExecutor(2) as pool:
+        assert len([r for r in pool.map(change, ["a", "b"]) if r]) == 1
+    store.close()
+    store.open()
+    with pytest.raises(StorageError, match="already_open"):
+        activity("archive_profile")
+    with pytest.raises(StorageError, match="stale_revision"):
+        activity("stop_nursing", revision=1, session_id=sid, at=at(90), request_id="stale")
+    end = activity("stop_nursing", session_id=sid, revision=2, at=at(90), request_id="end")["event"]
+    assert (end["left_seconds"], end["right_seconds"], end["last_side"]) == (60, 30, "right")
+    assert end["volume_ml"] is None and len(end["segments"]) == 2
+    for n in (1, 2):
+        activity(
+            "add_bottle", milk_type="formula", volume_ml=80, at=at(n * 100), request_id=f"b{n}"
+        )
+    pump = activity("start_pump", request_id="p", at=at(300))["event"]
+    activity(
+        "stop_pump", session_id=pump["id"], revision=1, volume_ml=55, at=at(360), request_id="pe"
+    )
+    report = activity("care_summary", day="2025-01-01")
+    values = report["local_day"]
+    assert values["feed_count"] == 3 and values["bottle_ml"] == 160
+    assert values["expressed_ml"] == 55 and values["pump_seconds"] == 60
+    assert report["last_feed"]["kind"] == "bottle"
+    assert len(activity("care_history", kind="nursing")["events"]) == 1
+    other = store.execute("create_profile", {"label": "Fiction B"})["profile"]["id"]
+    assert not activity("care_summary", profile_id=other)["latest"]
+    assert not activity("care_history", profile_id=other)["events"]
+
+
+@pytest.mark.parametrize("volume", [True, 0, -1, 0.5, "50", 2**63])
+def test_invalid_feed(activity, volume):
+    with pytest.raises(StorageError, match="invalid_volume"):
+        activity("add_bottle", milk_type="breast", volume_ml=volume, request_id="v")
+    with pytest.raises(StorageError, match="invalid_milk"):
+        activity("add_bottle", milk_type="invalid", volume_ml=50, request_id="v")
+    assert not activity("care_history")["events"]
+
+
+def test_atomic_switch(store, activity):
+    sid = activity("start_nursing", request_id="s", at=at(0), side="right")["event"]["id"]
+    with sqlite3.connect(store.path) as db:
+        db.execute(
+            "CREATE TRIGGER fail BEFORE UPDATE ON care BEGIN SELECT RAISE(ABORT,'test'); END"
+        )
+    with pytest.raises(StorageError, match="storage_error"):
+        activity("switch_side", request_id="sw", session_id=sid, revision=1, side="left", at=at(5))
+    event = activity("care_history")["events"][0]
+    assert len(event["segments"]) == 1 and event["revision"] == 1
+    with pytest.raises(StorageError, match="invalid_time"):
+        activity("stop_nursing", request_id="end", session_id=sid, revision=1, at=at(-1))
+
+
+def test_migrate_v3(tmp_path):
+    from contextlib import closing
+
+    schema = sys.modules["storage_under_test.schema"]
+    path = tmp_path / "v3.sqlite3"
+    legacy(path)
+    with closing(sqlite3.connect(path)) as db, db:
+        for sql in (*schema.DDL, *schema.PRESSURE_DDL):
+            db.execute(sql)
+        db.execute("INSERT INTO blood_pressure VALUES ('p','a',?,110,70,NULL,NULL)", (at(0),))
+        db.execute("PRAGMA user_version=3")
+        before = list(db.iterdump())
+    store = ProfileStore(path)
+    store.open()
+    assert (
+        store.execute("get_history", dict(profile_id="a", kind="blood_pressure"))["readings"][0][
+            "id"
+        ]
+        == "p"
+    )
+    store.close()
+    with (
+        closing(sqlite3.connect(next(tmp_path.glob("*.v3-*.bak")))) as src,
+        closing(sqlite3.connect(":memory:")) as copy,
+    ):
+        src.backup(copy)
+        assert (
+            list(copy.iterdump()) == before
+            and copy.execute("PRAGMA user_version").fetchone()[0] == 3
+        )

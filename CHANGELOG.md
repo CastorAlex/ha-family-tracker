@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.4.0, développement
+
+- FT-07 ajoute la tétée avec segments par sein, les biberons et le tire-lait. Les volumes bus au biberon et exprimés sont séparés.
+- Le journal et le bilan par profil distinguent le jour civil local des dernières 24 heures. Les changements de côté et les fins de séance vérifient la révision.
+- Le schéma 4 ajoute les soins et les segments après sauvegarde et restauration vérifiée des schémas 1 à 3.
+
 ## 0.3.0, développement
 
 - FT-06 ajoute la saisie des pressions systolique et diastolique avec pouls et note facultatifs.

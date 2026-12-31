@@ -106,6 +106,9 @@ async def test_actions_deny_unauthorized(hass, hass_read_only_user, identity):
         ("add_movement", dict(profile_id="a", session_id="s", request_id="3")),
         ("undo_movement", dict(profile_id="a", session_id="s", request_id="4")),
         ("get_history", dict(profile_id="a", kind="contraction")),
+        ("care_history", dict(profile_id="a")),
+        ("care_summary", dict(profile_id="a")),
+        ("start_nursing", dict(profile_id="a", side="left", request_id="n")),
         ("get_history", dict(profile_id="a", kind="blood_pressure")),
         ("add_blood_pressure", dict(profile_id="a", request_id="p", systolic=123, diastolic=78)),
     ):
@@ -219,3 +222,44 @@ async def test_pressure_actions(hass, hass_admin_user, caplog):
     assert err.value.translation_key == "invalid_reading"
     assert "synthetic-note-FT06" not in caplog.text
     assert not any(s.entity_id.startswith("family_tracker.") for s in hass.states.async_all())
+
+
+async def test_second_admin_finishes(hass, hass_admin_user, hass_owner_user):
+    entry = await setup(hass)
+
+    async def call(user, action, **data):
+        return await hass.services.async_call(
+            DOMAIN,
+            action,
+            data,
+            blocking=True,
+            return_response=True,
+            context=Context(user_id=user.id),
+        )
+
+    pid = (await call(hass_admin_user, "create_profile", label="Fiction"))["profile"]["id"]
+    first = (
+        await call(
+            hass_admin_user,
+            "start_nursing",
+            profile_id=pid,
+            request_id="n1",
+            side="left",
+            at="2025-01-01T10:00Z",
+        )
+    )["event"]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert hass_owner_user.id != hass_admin_user.id
+    result = await call(
+        hass_owner_user,
+        "stop_nursing",
+        profile_id=pid,
+        request_id="n2",
+        session_id=first["id"],
+        revision=1,
+        at="2025-01-01T10:01Z",
+    )
+    assert result["event"]["left_seconds"] == 60
+    assert (await call(hass_admin_user, "care_summary", profile_id=pid, day="2025-01-01"))[
+        "local_day"
+    ]["feed_count"] == 1

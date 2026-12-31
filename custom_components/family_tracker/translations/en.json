@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Create a local household journal. Version 0.3 for synthetic data only."
+        "description": "Create a local household journal. Version 0.4 for synthetic data only."
       }
     },
     "abort": {
@@ -190,6 +190,194 @@
           "description": "Optional, up to 500 characters."
         }
       }
+    },
+    "start_nursing": {
+      "name": "Start nursing",
+      "description": "Start nursing for this profile.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "side": {
+          "name": "Breast",
+          "description": "Choose the new side."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
+    },
+    "switch_side": {
+      "name": "Switch breast",
+      "description": "Switch breast for this profile.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "session_id": {
+          "name": "Session ID",
+          "description": "Use event.id."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Use the latest event.revision."
+        },
+        "side": {
+          "name": "Breast",
+          "description": "Choose the new side."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
+    },
+    "stop_nursing": {
+      "name": "End nursing",
+      "description": "End nursing for this profile.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "session_id": {
+          "name": "Session ID",
+          "description": "Use event.id."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Use the latest event.revision."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
+    },
+    "add_bottle": {
+      "name": "Record a bottle",
+      "description": "Record a bottle for this profile.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "milk_type": {
+          "name": "Milk type",
+          "description": "Breast milk, formula or mixed."
+        },
+        "volume_ml": {
+          "name": "Volume (ml)",
+          "description": "Measured whole millilitres."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
+    },
+    "start_pump": {
+      "name": "Start pumping",
+      "description": "Start pumping for this profile.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
+    },
+    "stop_pump": {
+      "name": "End pumping",
+      "description": "End pumping for this profile.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "session_id": {
+          "name": "Session ID",
+          "description": "Use event.id."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Use the latest event.revision."
+        },
+        "volume_ml": {
+          "name": "Volume (ml)",
+          "description": "Measured whole millilitres."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
+    },
+    "care_history": {
+      "name": "Read care history",
+      "description": "Read care history for this profile.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "kind": {
+          "name": "Activity",
+          "description": "Omit for all care events."
+        },
+        "limit": {
+          "name": "Page size",
+          "description": "1 to 100, default 25."
+        },
+        "offset": {
+          "name": "Offset",
+          "description": "Number of sessions to skip."
+        }
+      }
+    },
+    "care_summary": {
+      "name": "Get care totals",
+      "description": "Returns the local day, past 24 hours and latest activities.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "day": {
+          "name": "Local date",
+          "description": "YYYY-MM-DD, defaults to today."
+        }
+      }
     }
   },
   "exceptions": {
@@ -252,6 +440,40 @@
     },
     "duplicate_time": {
       "message": "This profile already has a reading at that time."
+    },
+    "invalid_side": {
+      "message": "Choose a different breast."
+    },
+    "invalid_milk": {
+      "message": "Check milk type."
+    },
+    "invalid_volume": {
+      "message": "Enter a positive whole volume in ml."
+    },
+    "stale_revision": {
+      "message": "Refresh the session before retrying."
+    }
+  },
+  "selector": {
+    "kind": {
+      "options": {
+        "nursing": "Nursing",
+        "bottle": "Bottle",
+        "pump": "Pumping"
+      }
+    },
+    "side": {
+      "options": {
+        "left": "Left",
+        "right": "Right"
+      }
+    },
+    "milk_type": {
+      "options": {
+        "breast": "Breast milk",
+        "formula": "Formula",
+        "mixed": "Mixed"
+      }
     }
   }
 }

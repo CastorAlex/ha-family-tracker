@@ -1,4 +1,4 @@
-"""Family Tracker 0.3."""
+"""Family Tracker 0.4."""
 
 from pathlib import Path
 
@@ -31,7 +31,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 translation_domain=DOMAIN, translation_key="admin_required"
             )
         try:
-            return await hass.async_add_executor_job(store.execute, call.service, dict(call.data))
+            return await hass.async_add_executor_job(
+                store.execute, call.service, dict(call.data), hass.config.time_zone
+            )
         except StorageError as err:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key=err.code
@@ -41,7 +43,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     write = {**profile, probatio.Required("request_id"): str}
     session = {**write, probatio.Required("session_id"): str}
     timestamp = {probatio.Optional("at"): str}
+    revise = {**session, **timestamp, probatio.Required("revision"): int}
+    side = {probatio.Required("side"): str}
+    volume = {probatio.Required("volume_ml"): int}
     schemas = {
+        "start_nursing": {**write, **timestamp, **side},
+        "switch_side": {**revise, **side},
+        "stop_nursing": revise,
+        "add_bottle": {**write, **timestamp, **volume, probatio.Required("milk_type"): str},
+        "start_pump": {**write, **timestamp},
+        "stop_pump": {**revise, **volume},
+        "care_history": {
+            **profile,
+            probatio.Optional("kind"): str,
+            probatio.Optional("limit"): int,
+            probatio.Optional("offset"): int,
+        },
+        "care_summary": {**profile, probatio.Optional("day"): str},
         "add_blood_pressure": {
             **write,
             **timestamp,

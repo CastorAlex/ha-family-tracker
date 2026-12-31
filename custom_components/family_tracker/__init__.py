@@ -1,4 +1,4 @@
-"""Family Tracker 0.6."""
+"""Family Tracker 0.7."""
 
 from pathlib import Path
 
@@ -54,6 +54,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         probatio.Optional("child_id"): str,
     }
     schemas = {
+        "dashboard": profile,
         "event_history": {
             **profile,
             probatio.Optional("kind"): str,
@@ -106,11 +107,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             probatio.Optional("limit"): int,
             probatio.Optional("offset"): int,
         },
-        "create_profile": {probatio.Required("label"): str},
+        "create_profile": {probatio.Required("label"): str, probatio.Optional("request_id"): str},
         "rename_profile": {probatio.Required("profile_id"): str, probatio.Required("label"): str},
         "archive_profile": {probatio.Required("profile_id"): str},
         "list_profiles": {},
     }
+    for name in ("add_movement", "undo_movement", "stop_activity"):
+        schemas[name] = {**schemas[name], probatio.Optional("revision"): int}
     for service in SERVICES:
         hass.services.async_register(
             DOMAIN,

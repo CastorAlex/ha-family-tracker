@@ -50,6 +50,20 @@ def execute(db, action, data, zone="UTC"):
     profile = db.execute("SELECT archived_at FROM profiles WHERE id=?", (pid,)).fetchone()
     if not profile:
         raise StorageError("profile_not_found")
+    if action == "dashboard":
+        if profile[0] is not None:
+            raise StorageError("profile_archived")
+        snapshot = care.read(db, "care_summary", pid, {}, now, zone)
+        for category in ("contraction", "movements", "blood_pressure"):
+            row = db.execute(
+                "SELECT * FROM journal WHERE profile_id=? AND kind=? ORDER BY at_utc DESC LIMIT 1",
+                (pid, category),
+            ).fetchone()
+            if row:
+                item = journal.describe(db, row, now)
+                item.pop("note", None)
+                snapshot["latest"][category] = item
+        return snapshot
     if action == "event_history":
         return journal.history(db, pid, data, now, zone)
     if action == "event_stats":
@@ -125,6 +139,11 @@ def execute(db, action, data, zone="UTC"):
         ).fetchone()
         if not row or row["end_utc"] is not None:
             raise StorageError("not_open")
+        if "revision" in data and (
+            type(data["revision"]) is not int
+            or data["revision"] != journal.lookup(db, pid, sid)["revision"]
+        ):
+            raise StorageError("stale_revision")
         latest = db.execute(
             "SELECT at_utc FROM movements WHERE session_id=? ORDER BY at_utc DESC LIMIT 1", (sid,)
         ).fetchone()

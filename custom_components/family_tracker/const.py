@@ -1,4 +1,4 @@
-"""Constants for the sixth release."""
+"""Constants for the seventh release."""
 
 DOMAIN = "family_tracker"
 SCHEMA_VERSION = 6
@@ -6,6 +6,7 @@ DATABASE_NAME = "family_tracker.sqlite3"
 SERVICES = ("create_profile", "rename_profile", "archive_profile", "list_profiles")
 
 ACTIVITIES = (
+    "dashboard",
     "event_history",
     "event_stats",
     "update_event",

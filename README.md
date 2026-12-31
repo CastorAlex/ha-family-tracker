@@ -1,6 +1,6 @@
 # Family Tracker
 
-La version de développement 0.6.0 réunit l’historique de tous les suivis, les corrections, les suppressions confirmées et les bilans par profil. Les actions sont disponibles en français et en anglais dans Outils de développement > Actions.
+La version de développement 0.7.0 ajoute le [tableau de bord mobile Famille](docs/version-0.7.md) en français et en anglais. Elle réunit l’historique de tous les suivis, les corrections, les suppressions confirmées et les bilans par profil. Les actions sont disponibles en français et en anglais dans Outils de développement > Actions.
 
 **Essais isolés avec données fictives uniquement.** Consulter le [guide 0.6](docs/version-0.6.md) pour les exemples, la migration et le retour arrière.
 

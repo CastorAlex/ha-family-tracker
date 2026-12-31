@@ -71,7 +71,7 @@ def test_missing_and_archived_profile(store):
         store.execute("rename_profile", {"profile_id": profile["id"], "label": "Fictif 2"})
 
 
-@pytest.mark.parametrize("version", [0, 3, 999])
+@pytest.mark.parametrize("version", [0, 4, 999])
 def test_unknown_schema_unchanged(tmp_path, version):
     path = tmp_path / "db.sqlite3"
     with sqlite3.connect(path) as db:
@@ -161,7 +161,7 @@ def test_translation_keys_and_versions():
     assert en == json.loads((PACKAGE / "strings.json").read_text(encoding="utf-8"))
     assert en["services"].keys() == fr["services"].keys()
     assert en["exceptions"].keys() == fr["exceptions"].keys()
-    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "0.2.0"
+    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "0.3.0"
     for language in (en, fr):
         assert language["config"]["step"]["user"]["description"]
         for service in language["services"].values():
@@ -365,3 +365,119 @@ def test_concurrent_movement_retries(activity, store):
     store.close()
     store.open()
     assert activity("get_history", kind="movements")["sessions"][0]["count"] == 1
+
+
+def measure(activity, key, t, **kwargs):
+    values = dict(request_id=key, at=at(t), systolic=123, diastolic=78)
+    return activity("add_blood_pressure", **(values | kwargs))["reading"]
+
+
+def test_pressure_series_restart_and_profiles(activity, store):
+    other = store.execute("create_profile", {"label": "Fiction B"})["profile"]["id"]
+    b = measure(activity, "b", 60, pulse=84, note="  Fiction 'B'  ")
+    a = measure(activity, "a", 0)
+    c = measure(activity, "c", 0, profile_id=other)
+    assert a["id"] != b["id"] and a["pulse"] is None and a["note"] is None
+    assert b["pulse"] == 84 and b["note"] == "Fiction 'B'"
+    store.close()
+    store.open()
+    assert measure(activity, "a", 0) == a
+    history = activity("get_history", kind="blood_pressure")
+    assert history["readings"] == [b, a]
+    for field in ("systolic", "diastolic"):
+        assert history["series"][field] == [
+            dict(at_utc=r["at_utc"], value=r[field]) for r in (a, b)
+        ]
+    assert activity("get_history", kind="blood_pressure", profile_id=other)["readings"] == [c]
+    page = activity("get_history", kind="blood_pressure", limit=1)
+    assert page["next_offset"] == 1 and page["readings"] == [b]
+    assert activity("get_history", kind="blood_pressure", offset=1)["readings"] == [a]
+    activity("archive_profile")
+    with pytest.raises(StorageError, match="profile_archived"):
+        measure(activity, "archived", 120)
+    assert activity("get_history", kind="blood_pressure") == history
+
+
+def test_pressure_retries(activity):
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(lambda _: measure(activity, "once", 0), range(4)))
+    assert len({r["id"] for r in results}) == 1
+    with pytest.raises(StorageError, match="request_conflict"):
+        measure(activity, "once", 1)
+    with pytest.raises(StorageError, match="duplicate_time"):
+        measure(activity, "twice", 0, at="2025-01-01T05:00:00-05:00")
+    assert len(activity("get_history", kind="blood_pressure")["readings"]) == 1
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"systolic": 0},
+        {"diastolic": -5},
+        {"pulse": False},
+        {"pulse": 1.5},
+        {"pulse": 2**63},
+        {"note": "x" * 501},
+        {"at": "2025-01-01"},
+        {"at": "9999-01-01T00:00Z"},
+        {"profile_id": "unknown"},
+    ],
+)
+def test_pressure_rejects_invalid(activity, data):
+    with pytest.raises(StorageError):
+        measure(activity, "invalid", 0, **data)
+    assert not activity("get_history", kind="blood_pressure")["readings"]
+
+
+def test_pressure_transaction_failure(store, activity):
+    with sqlite3.connect(store.path) as db:
+        db.execute(
+            "CREATE TRIGGER fail_request BEFORE INSERT ON requests "
+            "BEGIN SELECT RAISE(ABORT,'synthetic'); END"
+        )
+    with pytest.raises(StorageError, match="storage_error"):
+        measure(activity, "retry", 0)
+    assert activity("get_history", kind="blood_pressure")["readings"] == []
+    with sqlite3.connect(store.path) as db:
+        db.execute("DROP TRIGGER fail_request")
+    assert measure(activity, "retry", 0)["systolic"] == 123
+
+
+def test_upgrade_v2_and_restore(tmp_path):
+    from contextlib import closing
+
+    schema = sys.modules["storage_under_test.schema"]
+    path = tmp_path / "demo.sqlite3"
+    legacy(path)
+    with closing(sqlite3.connect(path)) as db, db:
+        for statement in schema.DDL:
+            db.execute(statement)
+        db.execute("PRAGMA user_version=2")
+        db.execute("INSERT INTO sessions VALUES ('s','a','movements',?,NULL)", (at(0),))
+        db.execute("INSERT INTO movements VALUES (1,'s',?)", (at(1),))
+        db.execute("INSERT INTO requests VALUES ('key','command','{}')")
+        before = list(db.iterdump())
+    store = ProfileStore(path)
+    with patch.object(schema, "PRESSURE_DDL", (*schema.PRESSURE_DDL, "INVALID SQL")):
+        with pytest.raises(StorageError):
+            store.open()
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert list(db.iterdump()) == before
+    store.open()
+    rows = store.execute("get_history", dict(profile_id="a", kind="movements"))["sessions"]
+    assert rows[0]["movements_utc"] == [at(1)] and rows[0]["end_utc"] is None
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert db.execute("SELECT * FROM requests").fetchall() == [("key", "command", "{}")]
+    store.close()
+    copies = list(tmp_path.glob("*.v2-*.bak"))
+    assert len(copies) == 2
+    for copy in copies:
+        with (
+            closing(sqlite3.connect(copy)) as src,
+            closing(sqlite3.connect(":memory:")) as restored,
+        ):
+            src.backup(restored)
+            assert restored.execute("PRAGMA user_version").fetchone()[0] == 2
+            assert list(restored.iterdump()) == before

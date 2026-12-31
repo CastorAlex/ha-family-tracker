@@ -106,6 +106,8 @@ async def test_actions_deny_unauthorized(hass, hass_read_only_user, identity):
         ("add_movement", dict(profile_id="a", session_id="s", request_id="3")),
         ("undo_movement", dict(profile_id="a", session_id="s", request_id="4")),
         ("get_history", dict(profile_id="a", kind="contraction")),
+        ("get_history", dict(profile_id="a", kind="blood_pressure")),
+        ("add_blood_pressure", dict(profile_id="a", request_id="p", systolic=123, diastolic=78)),
     ):
         with pytest.raises(ServiceValidationError) as err:
             await hass.services.async_call(
@@ -149,6 +151,9 @@ async def test_action_translations(hass, language):
     assert translations[f"component.{DOMAIN}.services.start_activity.name"] == (
         "Démarrer une activité" if language == "fr" else "Start an activity"
     )
+    assert translations[f"component.{DOMAIN}.services.add_blood_pressure.name"] == (
+        "Enregistrer la pression artérielle" if language == "fr" else "Record blood pressure"
+    )
     for service in SERVICES:
         assert translations[f"component.{DOMAIN}.services.{service}.name"]
         assert translations[f"component.{DOMAIN}.services.{service}.description"]
@@ -180,3 +185,37 @@ async def test_open_session_reload(hass, hass_admin_user):
     with pytest.raises(ServiceValidationError) as exc:
         await call("add_movement", **session, request_id="late")
     assert exc.value.translation_key == "not_open"
+
+
+async def test_pressure_actions(hass, hass_admin_user, caplog):
+    entry = await setup(hass)
+
+    async def call(name, **data):
+        return await hass.services.async_call(
+            DOMAIN,
+            name,
+            data,
+            blocking=True,
+            return_response=True,
+            context=Context(user_id=hass_admin_user.id),
+        )
+
+    pid = (await call("create_profile", label="Fiction"))["profile"]["id"]
+    args = dict(profile_id=pid, systolic=123, diastolic=78)
+    first = await call("add_blood_pressure", **args, request_id="a", at="2025-01-01T12:00Z")
+    second = await call(
+        "add_blood_pressure",
+        **args,
+        request_id="b",
+        pulse=84,
+        note="synthetic-note-FT06",
+        at="2025-01-01T12:01Z",
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    history = await call("get_history", profile_id=pid, kind="blood_pressure")
+    assert history["readings"] == [second["reading"], first["reading"]]
+    with pytest.raises(ServiceValidationError) as err:
+        await call("add_blood_pressure", **args, request_id="bad", pulse=-1)
+    assert err.value.translation_key == "invalid_reading"
+    assert "synthetic-note-FT06" not in caplog.text
+    assert not any(s.entity_id.startswith("family_tracker.") for s in hass.states.async_all())

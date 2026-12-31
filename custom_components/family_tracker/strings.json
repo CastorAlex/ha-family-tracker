@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Family Tracker",
-        "description": "Create a local household journal. Version 0.2 for fictional profiles and activities only."
+        "description": "Create a local household journal. Version 0.3 for synthetic data only."
       }
     },
     "abort": {
@@ -137,7 +137,7 @@
     },
     "get_history": {
       "name": "Read activity history",
-      "description": "List sessions starting with the most recent, including open sessions.",
+      "description": "List sessions or blood pressure readings for one profile, newest first.",
       "fields": {
         "profile_id": {
           "name": "Profile ID",
@@ -145,7 +145,7 @@
         },
         "kind": {
           "name": "Activity",
-          "description": "contraction or movements"
+          "description": "contraction, movements or blood_pressure"
         },
         "limit": {
           "name": "Page size",
@@ -154,6 +154,40 @@
         "offset": {
           "name": "Offset",
           "description": "Number of sessions to skip."
+        }
+      }
+    },
+    "add_blood_pressure": {
+      "name": "Record blood pressure",
+      "description": "Save one reading for this profile.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        },
+        "systolic": {
+          "name": "Systolic pressure",
+          "description": "Positive integer in mmHg."
+        },
+        "diastolic": {
+          "name": "Diastolic pressure",
+          "description": "Positive integer in mmHg."
+        },
+        "pulse": {
+          "name": "Pulse",
+          "description": "Optional, in beats per minute."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Optional, up to 500 characters."
         }
       }
     }
@@ -190,7 +224,7 @@
       "message": "Check the time zone, order and date. Future times are not allowed."
     },
     "invalid_kind": {
-      "message": "Choose contraction or movements and check the session type."
+      "message": "Check the activity type for this action."
     },
     "invalid_page": {
       "message": "Check the page size and offset."
@@ -209,6 +243,15 @@
     },
     "no_movement": {
       "message": "No movement to undo."
+    },
+    "invalid_reading": {
+      "message": "Use positive integers for pressures and optional pulse."
+    },
+    "invalid_note": {
+      "message": "Enter a note of up to 500 characters."
+    },
+    "duplicate_time": {
+      "message": "This profile already has a reading at that time."
     }
   }
 }

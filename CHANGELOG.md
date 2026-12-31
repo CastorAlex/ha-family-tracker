@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.3.0, développement
+
+- FT-06 ajoute la saisie des pressions systolique et diastolique avec pouls et note facultatifs.
+- L’historique paginé retourne les mesures du profil et deux séries temporelles alignées en mmHg.
+- Passage des schémas 1 et 2 au schéma SQLite 3 avec copie et restauration vérifiée. Voir le [guide d’essai](docs/version-0.3.md).
+
 ## 0.2.0, développement
 
 - FT-04 ajoute le début, la fin, la durée et les intervalles des contractions, avec moyenne et taille de l’échantillon.

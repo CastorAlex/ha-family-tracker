@@ -113,7 +113,7 @@ get_history:
       required: true
       selector:
         select:
-          options: [contraction, movements]
+          options: [contraction, movements, blood_pressure]
     limit:
       selector:
         number:
@@ -125,3 +125,44 @@ get_history:
         number:
           mode: box
           min: 0
+
+add_blood_pressure:
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    at:
+      selector:
+        text:
+    systolic:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 1
+          step: 1
+          unit_of_measurement: mmHg
+    diastolic:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 1
+          step: 1
+          unit_of_measurement: mmHg
+    pulse:
+      selector:
+        number:
+          mode: box
+          min: 1
+          step: 1
+          unit_of_measurement: bpm
+    note:
+      selector:
+        text:
+          multiline: true

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 import json
 from uuid import uuid4
 
+from . import pressure
 from .schema import StorageError
 
 
@@ -62,7 +63,11 @@ def execute(db, action, data):
     if not profile:
         raise StorageError("profile_not_found")
     kind = data.get("kind")
-    if action in ("start_activity", "get_history") and kind not in ("contraction", "movements"):
+    if (
+        action in ("start_activity", "get_history")
+        and kind not in ("contraction", "movements")
+        and not (action == "get_history" and kind == "blood_pressure")
+    ):
         raise StorageError("invalid_kind")
     if action == "get_history":
         limit, offset = data.get("limit", 25), data.get("offset", 0)
@@ -73,6 +78,8 @@ def execute(db, action, data):
             or not 0 <= offset <= 2147483647
         ):
             raise StorageError("invalid_page")
+        if kind == "blood_pressure":
+            return pressure.history(db, pid, limit, offset)
         rows = db.execute(
             "SELECT * FROM sessions WHERE profile_id=? AND kind=? "
             "ORDER BY start_utc DESC LIMIT ? OFFSET ?",
@@ -94,6 +101,8 @@ def execute(db, action, data):
     if profile[0] is not None:
         raise StorageError("profile_archived")
     at = instant(data.get("at"), now).isoformat(timespec="microseconds")
+    if action == "add_blood_pressure":
+        return pressure.record(db, pid, at, data, key, command)
     if action == "start_activity":
         last = db.execute(
             "SELECT end_utc,start_utc FROM sessions WHERE profile_id=? AND kind=? "

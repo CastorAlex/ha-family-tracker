@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
+
+- FT-15 adds Marketplace installation by GitHub link and bundles the dashboard module. Replace the old /local resource once. Restart Home Assistant after installation.
 
 - FT-12 adds a dashboard language override and refines Quebec French labels for feeding, diapers and milk.
 - FT-13 lets administrators rename, archive, reactivate and permanently delete profiles with confirmation.

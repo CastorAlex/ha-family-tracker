@@ -161,7 +161,7 @@ def test_translation_keys_and_versions():
     assert en == json.loads((PACKAGE / "strings.json").read_text(encoding="utf-8"))
     assert en["services"].keys() == fr["services"].keys()
     assert en["exceptions"].keys() == fr["exceptions"].keys()
-    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "1.0.0"
+    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "1.1.0"
     for language in (en, fr):
         assert language["config"]["step"]["user"]["description"]
         for service in language["services"].values():
@@ -1088,7 +1088,7 @@ def test_offline_distribution(store, tmp_path):
         }
         for language in ("en", "fr"):
             assert f"custom_components/family_tracker/translations/{language}.json" in FILES
-        assert all(n.endswith((".py", ".md", ".json", ".js")) for n in archive.namelist())
+        assert all(n.endswith((".py", ".md", ".json", ".js", ".png")) for n in archive.namelist())
         archive.extractall(folder)
     store.execute("create_profile", {"label": "Demo"})
     source = store.path.with_name(store.execute("backup")["filename"])

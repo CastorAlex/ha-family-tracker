@@ -1,8 +1,8 @@
-# FT-11 | Acceptance on Yellow and two phones
+# FT-15 | Acceptance on Yellow and two phones
 
 **Do not use live data until every check passes.** Record versions, models, operating systems, time zone, date and results without user content. On failure, stop and follow the [rollback instructions](installation.md#private-backup-and-restore).
 
-- [ ] On a test Yellow, verify the private ZIP, cold start, reload, upgrade from 0.7 and removal with data retained.
+- [ ] On a test Yellow, test Add from link, stable update discovery and replacement of the old dashboard resource, cold start, reload, upgrade from 0.7 and removal with data retained.
 - [ ] Test direct access as administrator A, member B and unauthorized account C. Deny C. Revoke B without signing out, verify immediate denial and restore access. B cannot export or back up.
 - [ ] Use Companion on two physical phones. Test French in light mode and English in dark mode. Check focus, contrast, touch targets, small screens, zoom, keyboard and one-handed use.
 - [ ] Use two synthetic profiles. Start nursing on A, switch sides and finish on B. Resume sleep after restart. Verify profile separation.

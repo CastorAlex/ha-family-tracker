@@ -1,4 +1,4 @@
-// Family Tracker 1.0.0. Lovelace resource, no storage or external imports.
+// Family Tracker 1.1.0. Lovelace resource, no storage or external imports.
 const labels = {
   manage: "Gérer les profils|Manage profiles",
   activeProfiles: "Profils actifs|Active profiles",

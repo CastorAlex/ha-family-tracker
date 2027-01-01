@@ -1,4 +1,4 @@
-# Family Tracker 1.0.0
+# Family Tracker 1.1.0
 
 Family Tracker is a local household journal for Home Assistant. Its mobile dashboard tracks feeding, pumping, diapers, sleep, contractions, movements and blood pressure. You can correct records and review totals. The integration provides no medical advice.
 
@@ -6,7 +6,7 @@ Family Tracker is a local household journal for Home Assistant. Its mobile dashb
 
 ## Getting started
 
-Follow the [installation, backup and rollback guide](docs/installation.md). When upgrading from 0.7, replace the component and dashboard JavaScript together. Version 1.0 uses authenticated POST requests. The service examples in the 0.1 to 0.7 guides only work with their original versions.
+Use **Marketplace > Add from link** with `https://github.com/CastorAlex/ha-family-tracker`. This integration is distributed outside the default catalog. Follow the [installation, backup and rollback guide](docs/installation.md). Replace the old dashboard resource once with `/family_tracker/family-tracker.js`. Version 1.0 uses authenticated POST requests. The service examples in the 0.1 to 0.7 guides only work with their original versions.
 
 Administrators can open **Manage profiles** from the gear beside the profile selector. Archiving hides a profile across devices and keeps its history. Only archived profiles can be permanently deleted. Read the [backup precautions](docs/installation.md#profile-management) first.
 
@@ -42,4 +42,8 @@ python -m playwright install --with-deps chromium
 python tests/browser_check.py
 ```
 
-CI runs on pull requests to main and pushes to main. The package job verifies the archive checksum after both test jobs pass.
+Start each ticket from dev and open its PR against dev. Only a PR from this repository’s dev branch may target main. Use a merge commit and retain dev. For release preparation, update the manifest, card header, version tests, guides and changelog on dev through a ticket PR. A stable version increase is required.
+
+Require promotion, test, browser and package checks on both protected branches. On main, after the tests and checksum pass, CI verifies the merged PR and publishes a GitHub release tagged vX.Y.Z at the tested commit. The attached archive is for recovery. Marketplace installs the component from the tagged source tree. Do not submit this repository to the default catalog. Anyone can find a public repository on GitHub.
+
+The historical action descriptions in docs/legacy-services.yaml are reference material for pre-1.0 versions only.

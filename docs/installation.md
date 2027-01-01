@@ -1,12 +1,13 @@
-# Family Tracker 1.0.0 | Private Yellow installation
+# Family Tracker 1.1.0 | Install from a GitHub link
 
-Target tested in CI with Home Assistant Core 2026.10.4 and Python 3.14.2, SQLite schema 6. Use two test accounts and synthetic profiles and complete the [acceptance checklist](acceptance.md) first. Physical Yellow and phone testing is pending.
+Core 2026.10.4 is the minimum CI target. The built-in Marketplace requires 2026.11 or later. Use synthetic profiles until the [acceptance checklist](acceptance.md) passes. Never submit personal data, logs, exports or backups to GitHub.
 
-1. On a trusted computer download the family-tracker-1.0.0 artifact from a successful Tests run on the intended private main commit. Extract the outer wrapper and compare the inner archive’s SHA-256 with both the package job log and checksum file using `Get-FileHash .\family-tracker-1.0.0.zip` or `sha256sum -c family-tracker-1.0.0.zip.sha256`. Stop on mismatch. This assumes a trusted repository and runner. To rebuild run `python build_release.py` from the checkout. No HACS or GitHub token on HA.
-2. Before upgrades make and restore a verified backup as below. For earlier versions stop Core and preserve the entire data directory including sidecars, previous component and JS. Test on an isolated copy. Schema 6 is unchanged from 0.7. Earlier migrations create a separate snapshot. Remove previous family_tracker service calls from scripts, buttons, developer tools and automations. Never run an older card alongside 1.0. Version 1.0 uses private authenticated POST requests only.
-3. Extract the verified inner ZIP locally. Use a restricted HA OS configuration share such as Samba on a private network. Replace only `/config/custom_components/family_tracker` with the new component. Leave `/config/family_tracker` untouched. Copy only family-tracker.js to `/config/www/family-tracker/family-tracker.js`. This public path is for code only. Disable sharing after use.
-4. Restart Core and add Family Tracker under Settings > Devices & services or retain the existing entry. Verify manifest version 1.0.0 and successful startup. In advanced dashboard resources add or update a single JavaScript module `/local/family-tracker/family-tracker.js?v=1.0.0`. Reopen clients and clear frontend cache if needed.
-5. Create a separate blank Family dashboard for administrators. Use this configuration only in its raw editor.
+1. Before upgrading, follow the backup and isolated restoration procedure below. Preserve the previous component, dashboard module and resource URL separately. The database remains in /config/family_tracker (schema 6 since 0.7). Never delete that folder. For earlier schemas stop Core and preserve all database sidecars before testing migration on a copy. Remove obsolete service calls from dashboards and automations.
+2. As an administrator, connect GitHub in Marketplace. Select **Add from link**, enter `https://github.com/CastorAlex/ha-family-tracker` and add the integration. On Core 2026.10 use HACS custom repositories with category Integration. Select the stable release and download it. If replacing a manual installation, preserve the existing config entry and verify the downloaded version before restarting. Do not install a second copy of the component.
+3. Restart Home Assistant. For a new installation, add Family Tracker under Settings > Devices & services. For upgrades, verify that the existing entry loaded.
+4. Under dashboard resources in advanced mode, add a single JavaScript module at `/family_tracker/family-tracker.js`. Replace the old `/local/family-tracker/family-tracker.js?v=...` entry if present. Reload all clients. No separate file copy is needed. Only the bundled JavaScript file is public at this URL.
+5. For later releases keep GitHub connected, review the proposed update, verify a backup, install and restart. Reopen both clients. If the old card persists, clear the frontend cache. For rollback stop Core and restore the matching previous component and resource together after checking schema compatibility. Test on a copy first.
+6. Create a separate blank Family dashboard for administrators. Use this configuration only in its raw editor.
 
 ```yaml
 title: Family
@@ -34,13 +35,13 @@ Do not enable member access if household-wide sharing is too broad. Choose a pro
 
 As admin select Back up database on profile selection or History. Wait for Verified backup. Identify the latest new `/config/family_tracker/family_tracker.sqlite3.v6-*.bak` by time. Repeat if uncertain. These snapshots include replay records even after event deletion. Plan space and retention. Do not assume HA backup coverage. Use a local encrypted removable drive such as BitLocker To Go with cloud sync disabled. Compare source and copied SHA-256 digests, disconnect the drive and store recovery material separately. Yellow database and snapshots are plaintext. Restrict physical access, shares, system backups and add-ons.
 
-From the extracted ZIP root on an isolated Python 3.14 computer, place the copy in backup.bak and run the following. Destination must be absent. Discard failed results. Schema, indexes, integrity, relations and every table row are checked.
+From the matching source checkout or extracted release archive on an isolated Python 3.14 computer, place the copy in backup.bak and run the following. Destination must be absent. Discard failed results. Schema, indexes, integrity, relations and every table row are checked.
 
 ```sh
 python -I custom_components/family_tracker/restore.py backup.bak restored
 ```
 
-Copy the resulting folder as config/family_tracker on a stopped isolated instance with no data directory. Compare profiles, histories, open sessions and totals at the same time. Never overwrite the active database. For rollback stop Core, preserve a verified backup, restore 0.7 component, JS and resource URL, retain schema 6 and restrict the dashboard to admins. Older service trace exposure returns. For earlier schemas restore matching code and snapshot into a fresh location.
+Copy the resulting folder as config/family_tracker on a stopped isolated instance with no data directory. Compare profiles, histories, open sessions and totals at the same time. Never overwrite the active database. For a rollback specifically to 0.7 stop Core, preserve a verified backup, restore 0.7 component, JS and resource URL, retain schema 6 and restrict the dashboard to admins. Older service trace exposure returns. For earlier schemas restore matching code and snapshot into a fresh location.
 
 ## CSV
 

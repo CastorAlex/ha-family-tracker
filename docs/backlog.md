@@ -13,5 +13,6 @@
 | 0.6 | FT-09 | Corriger puis supprimer un événement. Vérifier les agrégats et rejeter une correction concurrente périmée. Tester les deux changements d’heure. |
 | 0.7 | FT-10 | Valider le tableau de bord sur deux téléphones, chronomètre après réouverture, panne réseau explicite et reprise sans doublon. |
 | 1.0 | FT-11 | Contrôler les accès directs et indirects. Restaurer une sauvegarde sur une autre instance et comparer les données. Vérifier l’export et le retour à la version précédente avec sa base compatible. |
+| 1.0.x | FT-12 | Choisir le français ou l’anglais sur la carte et vérifier les termes pédiatriques québécois sur mobile. |
 
 Tous les essais utilisent des données fictives jusqu’à validation des accès et de la restauration. Reporter le déploiement si ces essais échouent.

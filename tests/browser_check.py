@@ -106,8 +106,16 @@ def exercise(browser, store, output):
         seed("add_diaper", 30 + 120 * i, contents="both")
     seed("start_nursing", 100, side="left", end_at=(now - timedelta(minutes=90)).isoformat())
     seed("start_sleep", 18)
-    a = phone(375, "fr", False)
+    a = phone(375, "fr-CA", False)
     b = phone(360, "en", True)
+    action(b, "language").click()
+    b.evaluate("connect()")
+    expect(b.locator("#profile")).to_have_attribute("aria-label", "Profil")
+    action(b, "language").click()
+    b.evaluate("card.setConfig({language:'fr'})")
+    expect(b.locator("#profile")).to_have_attribute("aria-label", "Profil")
+    b.evaluate("card.setConfig({})")
+    expect(b.locator("#profile")).to_have_attribute("aria-label", "Profile")
     tap(a, "pick:0")
     tap(b, "pick:0")
     for page, name in ((a, "mobile-fr"), (b, "mobile-en")):
@@ -151,7 +159,16 @@ def exercise(browser, store, output):
     ready(b)
     assert b.evaluate("card.pid===card.profiles[1].id && !card.data.last_feed")
     assert a.evaluate("card.pid===card.profiles[0].id")
+    expect(action(a, "both")).to_have_text("Urine et selles")
     action(a, "bottle").click()
+    expect(a.locator('[name="milk_type"] option')).to_have_text(
+        [
+            "Lait maternel",
+            "Préparation commerciale pour nourrissons",
+            "Lait maternel et préparation",
+        ]
+    )
+    check_size(a)
     a.locator('[name="volume_ml"]').fill("90")
     a.locator("dialog button[type=submit]").click()
     ready(a)
@@ -160,16 +177,16 @@ def exercise(browser, store, output):
     a.locator('[name="volume_ml"]').fill("95")
     a.locator("dialog button[type=submit]").click()
     ready(a)
-    expect(a.locator("article").first).to_contain_text("95 ml")
+    expect(a.locator("article").first).to_contain_text("95 mL")
     tap(a, "next")
     tap(a, "prev")
     action(a, "remove:0").click()
     a.keyboard.press("Escape")
-    expect(a.locator("article").first).to_contain_text("95 ml")
+    expect(a.locator("article").first).to_contain_text("95 mL")
     action(a, "remove:0").click()
     a.locator("dialog button[type=submit]").click()
     ready(a)
-    expect(a.locator("article").first).not_to_contain_text("95 ml")
+    expect(a.locator("article").first).not_to_contain_text("95 mL")
     tap(a, "tab:stats")
     for n in (7, 14, 30):
         tap(a, f"range:{n}d")

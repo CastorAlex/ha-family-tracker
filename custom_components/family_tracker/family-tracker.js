@@ -22,20 +22,20 @@ const labels = {
   pump: "Tire-lait|Pump",
   bottle: "Biberon|Bottle",
   contraction: "Contraction|Contraction",
-  movements: "Mouvements|Movements",
+  movements: "Mouvements fœtaux|Movements",
   blood_pressure: "Pression artérielle|Blood pressure",
   diaper: "Couche|Diaper",
   sleep: "Sommeil|Sleep",
   urine: "Urine|Wet",
   stool: "Selles|Dirty",
-  both: "Mixte|Both",
-  breast: "Maternel|Breast milk",
-  formula: "Préparation|Formula",
-  mixed: "Mélange|Mixed",
+  both: "Urine et selles|Both",
+  breast: "Lait maternel|Breast milk",
+  formula: "Préparation commerciale pour nourrissons|Formula",
+  mixed: "Lait maternel et préparation|Mixed",
   feed: "Dernier boire|Last feed",
   change: "Dernière couche|Last diaper",
   side: "Côté|Side",
-  lastSide: "Dernier sein|Last breast",
+  lastSide: "Dernier sein offert|Last breast",
   milk_type: "Type de lait|Milk type",
   contents: "Contenu|Contents",
   start: "Démarrer|Start",
@@ -43,15 +43,15 @@ const labels = {
   wake: "Réveillé|Wake up",
   nap: "Endormi|Fall asleep",
   add: "Ajouter|Add",
-  undo: "Annuler le dernier|Undo last",
+  undo: "Annuler le dernier mouvement|Undo last",
   today: "Aujourd’hui|Today",
   days: "jours|days",
-  expressed: "Exprimé|Pumped",
-  drunk: "Bu au biberon|Bottle intake",
+  expressed: "Lait exprimé|Pumped",
+  drunk: "Lait bu au biberon|Bottle intake",
   feeds: "Boires|Feeds",
   diapers: "Couches|Diapers",
   flow: "En cours|In progress",
-  volume_ml: "Volume (ml)|Volume (ml)",
+  volume_ml: "Volume (mL)|Volume (mL)",
   pulse: "Pouls (bpm)|Pulse (bpm)",
   note: "Note|Note",
   systolic: "Systolique (mmHg)|Systolic (mmHg)",
@@ -167,7 +167,7 @@ button{font-size:14px;font-weight:650;cursor:pointer;display:flex;align-items:ce
 button:active{transform:scale(.98)}:disabled{opacity:.6;cursor:default}:focus-visible{outline:3px solid var(--pine);outline-offset:2px}
 svg{flex:none;width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
 header,.row,nav,.grid,.stack,.quick{display:grid;gap:9px;align-items:stretch;min-width:0}
-header{grid-template-columns:1fr auto auto;align-items:center}header select{font-weight:700;width:100%;border-color:transparent;background:var(--tile)}
+header{grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center}header select{font-weight:700;width:100%;border-color:transparent;background:var(--tile)}
 nav{margin:12px 0 0;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
 nav button{border:0;background:transparent;flex-direction:column;color:var(--sub);font-size:12px;line-height:1.15;padding:7px 0;gap:4px;min-width:0}
 nav [aria-pressed=true],.mint{background:var(--mint);color:var(--pine);border-color:transparent}
@@ -220,7 +220,15 @@ class FamilyTracker extends HTMLElement {
       }
     };
   }
-  setConfig() {}
+  setConfig(config) {
+    this.defaultLanguage = config.language;
+    this.languageOverride = null;
+    if (this.h) this.hass = this.h;
+  }
+  applyLanguage(language) {
+    this.langIndex = /^fr(?:[-_]|$)/i.test(language) ? 0 : 1;
+    this.lang = this.langIndex ? "en" : "fr";
+  }
   getCardSize() {
     return 11;
   }
@@ -247,11 +255,13 @@ class FamilyTracker extends HTMLElement {
   set hass(h) {
     const changed = this.h?.user?.id !== h.user?.id || this.admin !== h.user?.is_admin;
     const connected = h.connected !== false && h.connection?.connected !== false;
-    const lang = (h.locale?.language || h.language || "en").startsWith("fr") ? 0 : 1;
-    const update = this.online !== connected || this.langIndex !== lang || changed;
+    const previous = this.langIndex;
+    if (changed) this.languageOverride = null;
+    this.applyLanguage(
+      this.languageOverride || this.defaultLanguage || h.locale?.language || h.language || "en",
+    );
+    const update = this.online !== connected || previous !== this.langIndex || changed;
     this.h = h;
-    this.langIndex = lang;
-    this.lang = lang ? "en" : "fr";
     this.online = connected;
     this.admin = h.user?.is_admin === true;
     this.toggleAttribute(
@@ -513,6 +523,7 @@ class FamilyTracker extends HTMLElement {
               : this.health();
     this.main.innerHTML = `<header>
    <select id="profile" aria-label="${t("profile")}" ${blocked ? "disabled" : ""}><option value="">${t("select")}</option>${this.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === this.pid ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select>
+   <button data-action="language" lang="${this.langIndex ? "fr" : "en"}" aria-label="${this.langIndex ? "Français" : "English"}">${this.langIndex ? "FR" : "EN"}</button>
    ${this.admin ? b("create_profile", "", "", "plus", blocked || !this.online) : ""}${b("refresh", "", "", "refresh", this.busy || !this.online)}</header>
    ${this.pid ? `<nav>${tabs.map((k) => `<button data-action="tab:${k}" aria-pressed="${k === this.tab}" ${blocked ? "disabled" : ""}>${icon(k)}${k === "health" ? (this.langIndex ? "Health" : "Santé") : k === "stats" ? "Stats" : t(k)}</button>`).join("")}</nav>` : ""}
    <div class="status ${error ? "error" : ""}" role="${error ? "alert" : "status"}">${status ? t(status) : ""}${this.pending && !this.busy && this.online ? b("retry", t("retry"), "primary") : ""}</div>
@@ -554,7 +565,7 @@ class FamilyTracker extends HTMLElement {
         n?.last_side === k ? "check" : "nursing",
       );
     return `<div class="stack columns"><div class="stack">
-   <div class="grid">${this.tile("feed", n ? this.timer(n) : this.date(f?.start_utc), f ? (f.kind === "bottle" ? f.volume_ml + " ml" : t("nursing")) : "", "bottle")}
+   <div class="grid">${this.tile("feed", n ? this.timer(n) : this.date(f?.start_utc), f ? (f.kind === "bottle" ? f.volume_ml + " mL" : t("nursing")) : "", "bottle")}
     ${this.tile("lastSide", l.nursing ? t(l.nursing.last_side) : "–", n ? t("flow") : this.date(l.nursing?.start_utc), "nursing")}
     ${this.tile("change", this.date(l.diaper?.start_utc), l.diaper ? t(l.diaper.contents) : "", "diaper")}
     ${this.tile("sleep", s ? this.timer(s) : this.date(l.sleep?.end_utc), s ? t("flow") : l.sleep ? t("wake") : "", "sleep")}</div>
@@ -565,7 +576,7 @@ class FamilyTracker extends HTMLElement {
   </div><div class="stack">
    <div class="row">${b("pump", p ? t("stop") + " · " + t("pump") : t("pump"), "", "pump")}${b("past", t("past"), "", "clock")}</div>
    ${p ? `<div class="panel spread">${t("pump")} ${this.timer(p)}</div>` : ""}
-   <div class="panel stack"><h3>24 h</h3>${this.line(t("feeds"), a.feed_count)}${this.line(t("drunk"), a.bottle_ml + " ml")}${this.line(t("expressed"), a.expressed_ml + " ml")}${this.line(t("diapers"), a.diaper_count)}${this.line(t("sleep"), duration(a.sleep_seconds))}</div>
+   <div class="panel stack"><h3>24 h</h3>${this.line(t("feeds"), a.feed_count)}${this.line(t("drunk"), a.bottle_ml + " mL")}${this.line(t("expressed"), a.expressed_ml + " mL")}${this.line(t("diapers"), a.diaper_count)}${this.line(t("sleep"), duration(a.sleep_seconds))}</div>
   </div></div>`;
   }
   line(k, v) {
@@ -595,7 +606,7 @@ class FamilyTracker extends HTMLElement {
       case "diaper":
         return t(e.contents);
       case "bottle":
-        return t(e.milk_type) + " · " + e.volume_ml + " ml";
+        return t(e.milk_type) + " · " + e.volume_ml + " mL";
       case "nursing":
         return (
           t("left") +
@@ -609,7 +620,7 @@ class FamilyTracker extends HTMLElement {
       default:
         return (
           (e.end_utc ? duration(e.duration_seconds) : t("flow")) +
-          (e.volume_ml ? " · " + e.volume_ml + " ml" : "") +
+          (e.volume_ml ? " · " + e.volume_ml + " mL" : "") +
           (e.count != null ? " · " + e.count : "")
         );
     }
@@ -648,8 +659,8 @@ class FamilyTracker extends HTMLElement {
     if (!r) return tabs + t("loading");
     const a = r.totals;
     const lines = [
-      [t("drunk"), a.bottle_ml + " ml"],
-      [t("expressed"), a.expressed_ml + " ml"],
+      [t("drunk"), a.bottle_ml + " mL"],
+      [t("expressed"), a.expressed_ml + " mL"],
       [t("left"), duration(a.left_seconds)],
       [t("right"), duration(a.right_seconds)],
       [t("pump"), duration(a.pump_seconds)],
@@ -720,6 +731,11 @@ class FamilyTracker extends HTMLElement {
       this.lastTap = { action, time: now };
     }
     const [key, i, j] = action.split(":");
+    if (key === "language") {
+      this.languageOverride = this.langIndex ? "fr" : "en";
+      this.applyLanguage(this.languageOverride);
+      return this.render();
+    }
     if (key === "pick") return this.choose(this.profiles[i].id);
     if (key === "tab") {
       this.tab = i;

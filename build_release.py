@@ -15,7 +15,7 @@ FILES = [
         "family-tracker.js journal.py manifest.json pressure.py restore.py schema.py storage.py "
         "strings.json transfer.py translations/en.json translations/fr.json"
     ).split()
-] + ["docs/installation-fr.md", "docs/installation-en.md", "docs/recette.md"]
+] + ["docs/installation.md", "docs/acceptance.md"]
 
 
 def build():

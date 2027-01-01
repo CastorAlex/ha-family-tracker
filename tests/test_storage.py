@@ -1082,6 +1082,12 @@ def test_offline_distribution(store, tmp_path):
     folder = tmp_path / "package"
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         assert sorted(FILES) == archive.namelist()
+        assert {name for name in archive.namelist() if name.endswith(".md")} == {
+            "docs/installation.md",
+            "docs/acceptance.md",
+        }
+        for language in ("en", "fr"):
+            assert f"custom_components/family_tracker/translations/{language}.json" in FILES
         assert all(n.endswith((".py", ".md", ".json", ".js")) for n in archive.namelist())
         archive.extractall(folder)
     store.execute("create_profile", {"label": "Demo"})

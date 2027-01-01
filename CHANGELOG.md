@@ -1,54 +1,59 @@
-# Journal des versions
+# Changelog
+
+## Unreleased
+
+- FT-12 adds a dashboard language override and refines Quebec French labels for feeding, diapers and milk.
+- FT-13 lets administrators rename, archive, reactivate and permanently delete profiles with confirmation.
+- FT-14 standardizes project documentation and GitHub communication in English. The ZIP now includes installation.md and acceptance.md. The interface remains bilingual.
 
 ## 1.0.0 | FT-11
 
-- Installation privée par ZIP déterministe et contrôle SHA-256. Schéma 6 inchangé depuis 0.7.
-- Rupture de compatibilité avec les services HA. Carte 1.0 requise, route POST authentifiée, membres du foyer facultatifs et révocables.
-- Sauvegarde vérifiée, restauration hors ligne dans un nouveau dossier et CSV privé protégés. Les heures locales ambiguës sont refusées à la saisie.
-- [Guide](docs/installation-fr.md) et [recette physique](docs/recette.md). La validation sur Yellow et téléphones reste obligatoire.
+- Added a reproducible private ZIP and SHA-256 verification. SQLite schema 6 remains compatible with 0.7.
+- **Breaking change**. The 1.0 card replaces HA service calls with authenticated POST requests. Administrators can grant and revoke household access.
+- Added verified backup, offline restoration to a new directory and private CSV export. Reject ambiguous local input times.
+- Follow the [installation guide](docs/installation.md) and complete [physical acceptance](docs/acceptance.md) on Yellow and two phones before use.
 
-## 0.7.0, développement
+## 0.7.0 | Development
 
-- FT-10 ajoute une carte Lovelace bilingue avec saisie rapide, chronomètres, historique modifiable et statistiques sur 7, 14 ou 30 jours.
-- L’action dashboard fournit un instantané par profil aux administrateurs. La création de profil accepte request_id et les actions de séance acceptent une révision pour détecter les conflits.
-- Aucune migration depuis 0.6.0. Voir le [guide Famille](docs/version-0.7.md) pour installer la ressource et tester la reprise réseau.
+- FT-10 added a bilingual Lovelace card with quick entry, timers, editable history and 7-, 14- and 30-day statistics.
+- The dashboard action returns a per-profile snapshot for administrators. Profile creation accepts request_id and session actions accept revisions to detect conflicts.
+- No migration from 0.6.0. See the [dashboard and network recovery guide](docs/version-0.7.md).
 
-## 0.6.0, développement
+## 0.6.0 | Development
 
-- FT-09 unifie les huit types de suivi dans un historique filtré par profil, type et période avec curseur de pagination.
-- Les corrections et les suppressions confirmées utilisent la révision de la séance ou de l’entrée. Les mouvements et segments gardent leurs propres identifiants.
-- Les bilans distinguent les débuts des durées dans le jour civil ou les dernières 24 heures, 7, 14 ou 30 journées de 24 heures.
-- Le schéma 6 indexe les entrées existantes après vérification de la restauration. [Guide et retour arrière](docs/version-0.6.md).
+- FT-09 unified eight activity types in a journal with profile, type and date filters and cursor pagination.
+- Corrections and confirmed deletions check the session or event revision. Movements and segments retain individual IDs.
+- Statistics separate starts from elapsed time within the local day or rolling 24-hour, 7-, 14- and 30-day windows.
+- Schema 6 indexes existing events after a restore check. See [testing and rollback](docs/version-0.6.md).
 
-## 0.5.0, développement
+## 0.5.0 | Development
 
-- FT-08 ajoute les couches et le sommeil persistant. Une couche mixte compte une fois et alimente les deux sous-totaux.
-- Les durées tiennent compte de minuit et des changements d’heure. Les séances terminées peuvent être saisies dans un créneau antérieur libre.
-- Le schéma 5 indexe le journal par profil et date. La mise à niveau depuis les schémas 1 à 4 vérifie la restauration avant migration.
+- FT-08 added diapers and persistent sleep sessions. Mixed diapers count once and contribute to both subtotals.
+- Durations account for midnight and clock changes. Completed sessions can fill earlier gaps.
+- Schema 5 indexes the journal by profile and date. Upgrades from schemas 1 through 4 verify restoration first.
 
-## 0.4.0, développement
+## 0.4.0 | Development
 
-- FT-07 ajoute la tétée avec segments par sein, les biberons et le tire-lait. Les volumes bus au biberon et exprimés sont séparés.
-- Le journal et le bilan par profil distinguent le jour civil local des dernières 24 heures. Les changements de côté et les fins de séance vérifient la révision.
-- Le schéma 4 ajoute les soins et les segments après sauvegarde et restauration vérifiée des schémas 1 à 3.
+- FT-07 added nursing with side segments, bottles and pumping. Expressed milk and bottle intake have separate totals.
+- Per-profile history and summaries distinguish local days from rolling 24 hours. Side changes and session endings check revisions.
+- Schema 4 added care records and segments after verified backup and restoration of schemas 1 through 3. See the [combined guide](docs/version-0.5.md).
 
-## 0.3.0, développement
+## 0.3.0 | Development
 
-- FT-06 ajoute la saisie des pressions systolique et diastolique avec pouls et note facultatifs.
-- L’historique paginé retourne les mesures du profil et deux séries temporelles alignées en mmHg.
-- Passage des schémas 1 et 2 au schéma SQLite 3 avec copie et restauration vérifiée. Voir le [guide d’essai](docs/version-0.3.md).
+- FT-06 added systolic and diastolic readings with optional pulse and note.
+- Paginated profile history returns readings and two aligned time series in mmHg.
+- Upgrades from schemas 1 and 2 to schema 3 verify backup and restoration. See the [test guide](docs/version-0.3.md).
 
-## 0.2.0, développement
+## 0.2.0 | Development
 
-- FT-04 ajoute le début, la fin, la durée et les intervalles des contractions, avec moyenne et taille de l’échantillon.
-- FT-05 ajoute les séances de mouvements, les horodatages individuels et l’annulation du dernier mouvement.
-- Les cinq actions bilingues comprennent un historique paginé par profil et type. Les écritures des séances acceptent les reprises identiques.
-- Le schéma SQLite 2 conserve les profils. La migration vérifie une restauration avant de modifier la base. Voir le [guide](docs/version-0.2.md).
+- FT-04 added contraction start, end, duration, intervals, mean and sample size.
+- FT-05 added movement sessions, individual timestamps and undo for the latest movement.
+- Five bilingual actions include paginated history by profile and type. Session writes support identical retries.
+- Schema 2 retains profiles. Migration verifies restoration before modifying the database. See the [test guide](docs/version-0.2.md).
 
-## 0.1.0, développement
+## 0.1.0 | Development
 
-- FT-01 : entrée unique configurée depuis l’interface, textes FR et EN, chargement, déchargement et rechargement.
-- FT-02 : base SQLite propre à Family Tracker, schéma 1, écritures sérialisées hors de la boucle événementielle, refus explicite des bases inconnues ou endommagées.
-- FT-03 : création, liste, renommage et archivage des profils. Identifiants UUID et statuts conservés au redémarrage.
-- Tests synthétiques et CI Linux fixés sur HA 2026.10.4 et Python 3.14.2.
-- Aucun événement médical, capteur, tableau de bord, export, migration ni déploiement. FT-04 et suivants restent hors portée.
+- FT-01 added a single UI configuration entry, English and French text, loading, unloading and reloading.
+- FT-02 introduced dedicated SQLite schema 1 with serialized writes outside the event loop and explicit rejection of unknown or damaged databases.
+- FT-03 added profile creation, listing, renaming and archiving. UUIDs and status survive restart.
+- Synthetic tests and Linux CI targeted HA 2026.10.4 and Python 3.14.2. This [development release](docs/version-0.1.md) excluded health events, sensors, dashboards, exports, migration and deployment.

@@ -1,9 +1,10 @@
-# Consignes de développement
+# Development guidelines
 
-- Lire README.md et docs/ avant chaque changement. Travailler par ticket, dans une branche dédiée, avec demande de fusion. Aucune modification de la production.
-- Placer le code dans custom_components/family_tracker et les tests dans tests. Respecter les conventions Home Assistant de la version ciblée. Préférer ses API publiques. Fournir les traductions françaises et anglaises et les descriptions des actions dans l’éditeur visuel.
-- Ne jamais modifier Recorder. Isoler la persistance et exécuter les accès disque hors de la boucle événementielle. Paramétrer les requêtes. Sérialiser les écritures et libérer les ressources au déchargement.
-- Utiliser uniquement des données synthétiques. Ne jamais inclure dans Git, les journaux, les diagnostics ou la CI de données de santé, identifiants personnels, sauvegardes, secrets ou jetons. Ne pas exporter de mesures vers des services tiers.
-- Tester les erreurs et les redémarrages. Ajouter un test de non-régression pour chaque correction. Exécuter pytest et les contrôles de style configurés. Indiquer ce qui a été exécuté, ignoré ou bloqué et les versions testées. Mettre à jour la documentation.
-- Avant une migration, sauvegarder et tester la restauration. Refuser un schéma plus récent que le code. Ne jamais recréer silencieusement une base endommagée. Conserver les données lors du retrait de l’intégration.
-- Ne jamais générer d’avis médical ou d’alerte de diagnostic. Utiliser des libellés simples en français québécois. Éviter tout tiret cadratin.
+- Read README.md and docs/ before each change. Work on one ticket per branch and open a pull request. Never modify production.
+- Write documentation, code comments, docstrings, commit messages, issues, pull requests, reviews, GitHub comments and release notes in English. Keep localized UI strings and localization tests in their target languages.
+- Place code in custom_components/family_tracker and tests in tests. Follow the target Home Assistant version's conventions and prefer public APIs. Provide French and English translations and visual editor action descriptions.
+- Never modify Recorder. Isolate persistence and run disk operations outside the event loop. Parameterize queries, serialize writes and release resources on unload.
+- Use synthetic data only. Never include health data, personal identifiers, backups, secrets or tokens in Git, logs, diagnostics or CI. Never export measurements to third parties.
+- Test errors and restarts. Add a regression test for each fix. Run pytest and the configured style checks. Report versions, results, skipped checks and blockers. Update the documentation.
+- Back up and test restoration before migration. Reject newer schemas. Never silently recreate a damaged database. Retain data when removing the integration.
+- Never generate medical advice or diagnostic alerts. Use plain Quebec French for French UI text. Avoid em dashes.

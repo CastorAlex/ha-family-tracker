@@ -1,5 +1,26 @@
 // Family Tracker 1.0.0. Lovelace resource, no storage or external imports.
 const labels = {
+  manage: "Gérer les profils|Manage profiles",
+  activeProfiles: "Profils actifs|Active profiles",
+  archivedProfiles: "Profils archivés|Archived profiles",
+  rename_profile: "Renommer|Rename",
+  archive_profile: "Archiver|Archive",
+  restore_profile: "Réactiver|Reactivate",
+  delete_profile: "Supprimer définitivement|Delete permanently",
+  archiveInfo:
+    "Ce profil sera masqué pour tout le monde. Vous pourrez le réactiver avec son historique.|Hide this profile for everyone. You can reactivate it with its history.",
+  eraseInfo:
+    "Le profil, ses activités et ses notes seront supprimés. Cette action est irréversible. Les sauvegardes existantes seront conservées.|This permanently deletes the profile, activities and notes. Existing backups are kept.",
+  count: "Nombre d’activités|Activity count",
+  exactName:
+    "Saisissez le nom exact du profil pour confirmer|Enter the exact profile name to confirm",
+  copyAll: "Sauvegarder et télécharger tous les profils|Back up and download all profiles",
+  already_open:
+    "Terminez les activités en cours avant d’archiver ce profil.|Finish ongoing activities before archiving this profile.",
+  changed:
+    "Le profil a changé. Vérifiez la liste avant de réessayer.|Profile changed. Check the list before trying again.",
+  uncertain:
+    "Réponse non reçue. Vérifiez la liste des profils.|No response. Check the profile list.",
   download: "Téléchargement demandé|Download requested",
   verified: "Copie vérifiée|Verified backup",
   backup: "Sauvegarder la base|Back up database",
@@ -122,6 +143,8 @@ const kinds = [
   "blood_pressure",
 ];
 const paths = {
+  manage:
+    "M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   baby: "M5 7a8 8 0 1 0 14 0C16 3 9 2 8 5c-1 4 5 4 5 1 M9 12h.1M15 12h.1M10 16q2 2 4 0",
   health: "M3 12h5l2-6 4 12 2-6h5 M5 8C2 2 10 1 12 6c2-5 10-4 7 2 M6 16l6 5 6-5",
   history: "M3 5v5h5M4 9a9 9 0 1 1 1 8M12 7v5l4 2",
@@ -188,6 +211,9 @@ small,.muted{font-size:13px;color:var(--sub)}.row{grid-auto-flow:column;grid-aut
 time{font-variant-numeric:tabular-nums;font-weight:700;letter-spacing:.3px}
 label{display:grid;gap:4px;min-width:0;color:var(--sub);font-size:14px}
 label>*{width:100%;color:var(--ink);max-width:100%}
+dialog summary{cursor:pointer;padding:14px 0;font-weight:700}
+dialog .profileName{overflow-wrap:anywhere;white-space:pre-wrap}
+dialog button.erase{color:white;background:#ac1733}
 dialog{color:var(--ink);background:var(--bg);border:0;border-radius:22px;padding:18px;width:min(410px,96%);max-height:90dvh;overflow:auto;box-shadow:0 12px 55px #0003}
 dialog::backdrop{background:#09172288}form .buttons{position:sticky;bottom:-18px;background:var(--bg);padding:10px 0}
 .bar{background:var(--edge);border-radius:8px;height:9px;overflow:hidden}.bar div{background:var(--pine);height:100%}
@@ -280,7 +306,7 @@ class FamilyTracker extends HTMLElement {
     this.clock = setInterval(() => this.tick(), 1000);
     this.poll = setInterval(() => {
       if (document.hidden || this.busy || !this.online) return;
-      if (["baby", "health"].includes(this.tab) && !this.modal.open) this.refresh();
+      if (["baby", "health"].includes(this.tab) && !this.modal.open) this.refresh(true);
       else if (!this.admin && !this.checking) {
         const epoch = this.epoch;
         this.checking = true;
@@ -341,7 +367,16 @@ class FamilyTracker extends HTMLElement {
     this.render();
     this.refresh();
   }
-  async refresh() {
+  updateProfiles(result) {
+    this.profiles = result.profiles.filter((p) => !p.archived_at);
+    this.archive = this.admin ? result.profiles.filter((p) => p.archived_at) : [];
+    if (this.pid && !this.profiles.some((p) => p.id === this.pid)) {
+      this.choose("");
+      return false;
+    }
+    return true;
+  }
+  async refresh(syncProfiles = false) {
     if (
       !this.isConnected ||
       !this.online ||
@@ -355,6 +390,10 @@ class FamilyTracker extends HTMLElement {
     this.fetching = true;
     const profile_id = this.pid;
     try {
+      if (profile_id && syncProfiles) {
+        const list = await this.api("list_profiles", {});
+        if (seq !== this.epoch || !this.updateProfiles(list)) return;
+      }
       const read = (s, d = {}) => this.api(s, { profile_id, ...d });
       const result = !profile_id
         ? await this.api("list_profiles", {})
@@ -369,8 +408,7 @@ class FamilyTracker extends HTMLElement {
             : await read("dashboard");
       if (seq !== this.epoch) return;
       if (!profile_id) {
-        this.profiles = result.profiles.filter((p) => !p.archived_at);
-        this.archive = this.admin ? result.profiles.filter((p) => p.archived_at) : [];
+        this.updateProfiles(result);
       } else if (this.tab === "history") this.page = result;
       else if (this.tab === "stats") this.report = result;
       else {
@@ -386,7 +424,7 @@ class FamilyTracker extends HTMLElement {
         this.render();
         return;
       }
-      if (err?.translation_key === "profile_archived") {
+      if (["profile_archived", "profile_not_found"].includes(err?.translation_key)) {
         this.choose("");
         return;
       }
@@ -524,7 +562,7 @@ class FamilyTracker extends HTMLElement {
     this.main.innerHTML = `<header>
    <select id="profile" aria-label="${t("profile")}" ${blocked ? "disabled" : ""}><option value="">${t("select")}</option>${this.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === this.pid ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select>
    <button data-action="language" lang="${this.langIndex ? "fr" : "en"}" aria-label="${this.langIndex ? "Français" : "English"}">${this.langIndex ? "FR" : "EN"}</button>
-   ${this.admin ? b("create_profile", "", "", "plus", blocked || !this.online) : ""}${b("refresh", "", "", "refresh", this.busy || !this.online)}</header>
+   ${this.admin ? b("manage", "", "", "manage", blocked || !this.online) : ""}${b("refresh", "", "", "refresh", this.busy || !this.online)}</header>
    ${this.pid ? `<nav>${tabs.map((k) => `<button data-action="tab:${k}" aria-pressed="${k === this.tab}" ${blocked ? "disabled" : ""}>${icon(k)}${k === "health" ? (this.langIndex ? "Health" : "Santé") : k === "stats" ? "Stats" : t(k)}</button>`).join("")}</nav>` : ""}
    <div class="status ${error ? "error" : ""}" role="${error ? "alert" : "status"}">${status ? t(status) : ""}${this.pending && !this.busy && this.online ? b("retry", t("retry"), "primary") : ""}</div>
    <section ${blocked || !this.online ? "inert" : ""}>${content}${this.admin && (this.tab === "history" || !this.pid) ? `<div class="stack panel">${b("backup", t("backup"))}${this.pid || this.archive.length ? b("export_csv", t("export_csv")) : ""}</div>` : ""}</section>`;
@@ -708,7 +746,7 @@ class FamilyTracker extends HTMLElement {
     if (action === "retry" && this.pending) return this.write();
     if (action === "refresh") {
       this.notice = "";
-      return this.refresh();
+      return this.refresh(true);
     }
     if (this.pending) return;
     if (
@@ -736,6 +774,7 @@ class FamilyTracker extends HTMLElement {
       this.applyLanguage(this.languageOverride);
       return this.render();
     }
+    if (key === "manage" && this.admin) return this.manageProfiles();
     if (key === "pick") return this.choose(this.profiles[i].id);
     if (key === "tab") {
       this.tab = i;
@@ -782,6 +821,114 @@ class FamilyTracker extends HTMLElement {
       return this.write(key, target(this.openEvent("movements")));
     this.form(key);
   }
+  async manageProfiles(service = "list_profiles", args = { counts: true }) {
+    if (!this.admin || !this.online || this.busy || this.pending) return;
+    const seq = ++this.epoch;
+    this.fetching = false;
+    this.busy = true;
+    this.modal.close();
+    this.render();
+    try {
+      const result = await this.api(service, args);
+      if (seq !== this.epoch) return;
+      this.notice = "";
+      if (service === "list_profiles") {
+        this.busy = false;
+        if (this.updateProfiles(result)) this.profileList();
+      } else {
+        this.notice = "ok";
+      }
+    } catch (err) {
+      if (seq !== this.epoch) return;
+      const key = err.translation_key;
+      if (key === "admin_required") {
+        this.reset();
+        this.notice = "denied";
+        this.render();
+      } else if (["profile_changed", "profile_archived", "profile_not_found"].includes(key)) {
+        this.notice = "changed";
+      } else {
+        this.notice = key === "already_open" ? key : key ? "rejected" : "uncertain";
+      }
+    } finally {
+      if (seq === this.epoch) {
+        this.busy = false;
+        this.render();
+        if (!this.modal.open && this.notice !== "denied") this.refresh(true);
+      }
+    }
+  }
+  profileList() {
+    const t = (k) => this.t(k);
+    const rows = (profiles, actions) =>
+      profiles
+        .map(
+          (p, i) =>
+            `<div class="stack panel"><strong class="profileName">${esc(p.label)}</strong>
+      ${p.archived_at ? `<small>${t("count")} · ${p.count} · ${this.date(p.archived_at, true)}</small>` : ""}
+      <div class="row">${actions.map((k) => this.button(k + ":" + i, t(k), k === "delete_profile" ? "danger" : "")).join("")}</div></div>`,
+        )
+        .join("");
+    this.modal.innerHTML = `<div class="stack"><h2 id="heading">${t("manage")}</h2>
+      <h3>${t("activeProfiles")}</h3>${rows(this.profiles, ["rename_profile", "archive_profile"])}
+      ${this.button("create_profile", t("create_profile"), "primary", "plus")}
+      <details><summary>${t("archivedProfiles")} (${this.archive.length})</summary>
+      <div class="stack">${rows(this.archive, ["restore_profile", "delete_profile"])}</div></details>
+      <div role="alert" class="danger"></div>${this.button("back", t("back"))}</div>`;
+    this.modal.firstElementChild.onclick = (ev) => {
+      const button = ev.target.closest("button");
+      if (!button) return;
+      const [mode, i] = button.dataset.action.split(":");
+      if (mode === "back") return this.modal.close();
+      if (mode === "create_profile") return this.form(mode);
+      const archived = mode === "restore_profile" || mode === "delete_profile";
+      this.profileForm(mode, (archived ? this.archive : this.profiles)[i]);
+    };
+    if (!this.modal.open) this.modal.showModal();
+  }
+  profileForm(mode, p) {
+    const t = (k) => this.t(k);
+    const erase = mode === "delete_profile",
+      rename = mode === "rename_profile";
+    const info = erase
+      ? `<strong>${t("count")} · ${p.count}</strong><p>${t("eraseInfo")}</p>
+      ${this.button("copyAll", t("copyAll"))}<small>${t("privateFile")}</small>`
+      : mode === "archive_profile"
+        ? `<p>${t("archiveInfo")}</p>`
+        : "";
+    this.modal.innerHTML = `<form class="stack" autocomplete="off">
+      <h2 id="heading">${t(mode)}</h2><strong class="profileName">${esc(p.label)}</strong>${info}
+      ${erase || rename ? `<label>${t(erase ? "exactName" : "label")}<input required name="label" autocapitalize="off" spellcheck="false"></label>` : ""}
+      <div role="alert" class="danger"></div>
+      ${this.button("cancel", t("cancel"))}
+      <button type="submit" class="${erase ? "erase" : "primary"}">${t(mode)}</button></form>`;
+    const form = this.modal.firstElementChild;
+    const input = form.elements.label;
+    const submit = form.querySelector('[type="submit"]');
+    form.querySelector('[data-action="cancel"]').onclick = () => this.profileList();
+    if (erase)
+      form.querySelector('[data-action="copyAll"]').onclick = () =>
+        this.transfer("backup", { download: true });
+    if (input) {
+      if (rename) input.value = p.label;
+      input.oninput = () => {
+        const name = input.value.trim();
+        submit.disabled = erase ? input.value !== p.label : !name || [...name].length > 80;
+      };
+      input.oninput();
+      input.focus();
+    } else form.querySelector("button").focus();
+    form.onsubmit = (ev) => {
+      ev.preventDefault();
+      if (submit.disabled || !this.online) return;
+      const args = { profile_id: p.id };
+      if (p.archived_at) args.archived_at = p.archived_at;
+      else args.expected_label = p.label;
+      if (rename) args.label = input.value.trim();
+      if (erase) args.confirm_label = input.value;
+      this.manageProfiles(mode, args);
+    };
+  }
   async transfer(mode, args) {
     if (this.busy || this.pending || !this.admin || !this.online) return;
     const seq = ++this.epoch;
@@ -792,14 +939,19 @@ class FamilyTracker extends HTMLElement {
     try {
       const result = await this.api(mode, args);
       if (this.epoch !== seq) return;
-      if (mode === "export_csv") {
+      if (mode === "export_csv" || args.download) {
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([result.csv], { type: "text/csv;charset=utf-8" }));
-        a.download = "family-tracker.csv";
+        const blob = args.download
+          ? new Blob([Uint8Array.from(atob(result.content), (c) => c.charCodeAt(0))], {
+              type: "application/octet-stream",
+            })
+          : new Blob([result.csv], { type: "text/csv;charset=utf-8" });
+        a.href = URL.createObjectURL(blob);
+        a.download = args.download ? "family-tracker.bak" : "family-tracker.csv";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 30000);
       }
-      this.notice = mode === "backup" ? "verified" : "download";
+      this.notice = mode === "backup" && !args.download ? "verified" : "download";
     } catch (err) {
       if (seq !== this.epoch) return;
       if (err?.translation_key === "admin_required") {

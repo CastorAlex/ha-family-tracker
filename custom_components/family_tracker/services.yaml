@@ -14,6 +14,9 @@ rename_profile:
   name: Rename a profile
   description: Change an active profile’s label without changing its identifier.
   fields:
+    expected_label:
+      selector:
+        text:
     profile_id:
       required: true
       selector:
@@ -27,14 +30,51 @@ archive_profile:
   name: Archive a profile
   description: Archive a profile while retaining its identifier and history.
   fields:
+    expected_label:
+      selector:
+        text:
     profile_id:
+      required: true
+      selector:
+        text:
+
+restore_profile:
+  name: Reactivate a profile
+  description: Make an archived profile and its history visible again.
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    archived_at:
+      required: true
+      selector:
+        text:
+
+delete_profile:
+  name: Permanently delete a profile
+  description: Irreversibly delete an archived profile and all its activities.
+  fields:
+    profile_id:
+      required: true
+      selector:
+        text:
+    archived_at:
+      required: true
+      selector:
+        text:
+    confirm_label:
       required: true
       selector:
         text:
 
 list_profiles:
   name: List profiles
-  description: Return all profiles, including archived profiles.
+  description: Return active profiles and archived profiles for administrators.
+  fields:
+    counts:
+      selector:
+        boolean:
 
 start_activity:
   fields:

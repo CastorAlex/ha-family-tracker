@@ -14,3 +14,10 @@
 - [ ] Tester retour arrière, espace disque et rotation des copies. Test rollback, disk capacity and retention.
 
 GO uniquement après résultats conformes, consentement au partage intégral du foyer et validation des limites. Approve only after all checks pass and household-wide sharing is accepted.
+
+## FT-13 | Profils fictifs seulement
+
+1. Sur deux appareils, ouvrir le même profil. Renommer sur A, actualiser sur B et vérifier le nom et les activités. Vérifier le refus d’archiver pendant une activité.
+2. Archiver le dernier profil, ouvrir la liste repliée et le réactiver. Vérifier l’historique après redémarrage.
+3. Sur une instance jetable, tester le téléchargement avant suppression et la restauration hors ligne dans un dossier isolé. Vérifier le refus d’un nom différent et d’une confirmation périmée après réactivation et nouvel archivage sur B.
+4. Supprimer le profil fictif, redémarrer et vérifier sa disparition et la conservation des autres profils. Vérifier le refus des commandes administratives avec un compte membre.

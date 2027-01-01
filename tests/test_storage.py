@@ -1099,3 +1099,61 @@ def test_offline_distribution(store, tmp_path):
     restored.open()
     assert restored.execute("list_profiles") == store.execute("list_profiles")
     restored.close()
+
+
+def test_profile_lifecycle_and_purge(store):
+    from base64 import b64decode
+
+    def create(key):
+        return store.execute("create_profile", dict(label="Démo", request_id=key))["profile"]["id"]
+
+    pid, other = create("first"), create("second")
+
+    def call(action, **args):
+        return store.execute(action, dict(profile_id=pid, **args))
+
+    store.execute(
+        "add_diaper", dict(profile_id=other, contents="both", request_id="keep", at=at(0))
+    )
+    call(
+        "add_session", kind="movements", at=at(0), end_at=at(60), movements=[at(10)], request_id="m"
+    )
+    call("start_nursing", at=at(0), end_at=at(60), side="left", request_id="n")
+    call("add_blood_pressure", at=at(0), systolic=109, diastolic=75, request_id="bp")
+    with pytest.raises(StorageError, match="profile_changed"):
+        call("delete_profile", confirm_label="Démo")
+    with pytest.raises(StorageError, match="profile_changed"):
+        call("rename_profile", expected_label="ancien", label="autre")
+    stamp = call("archive_profile")["profile"]["archived_at"]
+    assert store.execute("list_profiles", {"counts": True})["profiles"][0]["count"] == 3
+    assert len(store.execute("list_profiles", {"active_only": True})["profiles"]) == 1
+    call("restore_profile", archived_at=stamp)
+    assert len(call("event_history")["events"]) == 3
+    current = call("archive_profile")["profile"]["archived_at"]
+    with pytest.raises(StorageError, match="profile_changed"):
+        call("delete_profile", archived_at=stamp, confirm_label="Démo")
+    with pytest.raises(StorageError, match="invalid_label"):
+        call("delete_profile", archived_at=current, confirm_label="démo")
+    copy = b64decode(store.execute("backup", {"download": True})["content"])
+    assert copy == next(store.path.parent.glob("*.bak")).read_bytes()
+    with sqlite3.connect(store.path) as db:
+        db.execute("""CREATE TRIGGER fail BEFORE DELETE ON profiles BEGIN
+                      SELECT RAISE(ABORT,'failure'); END""")
+        with pytest.raises(StorageError):
+            call("delete_profile", archived_at=current, confirm_label="Démo")
+        assert db.execute("SELECT count(*) FROM requests").fetchone()[0] == 6
+        assert db.execute("SELECT count(*) FROM children").fetchone()[0] == 2
+        db.execute("DROP TRIGGER fail")
+    call("delete_profile", archived_at=current, confirm_label="Démo")
+    store.close()
+    store.open()
+    assert [p["id"] for p in store.execute("list_profiles")["profiles"]] == [other]
+    with sqlite3.connect(store.path) as db:
+        assert not db.execute("PRAGMA foreign_key_check").fetchall()
+        for table in ("children", "movements", "sides", "sessions", "blood_pressure", "changes"):
+            assert not db.execute(f"SELECT 1 FROM {table}").fetchall()
+        assert db.execute("SELECT profile_id FROM journal").fetchall() == [(other,)]
+        assert {r[0] for r in db.execute("SELECT id FROM requests")} == {
+            "second",
+            "keep",
+        }

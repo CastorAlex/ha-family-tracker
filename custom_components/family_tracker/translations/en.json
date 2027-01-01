@@ -37,6 +37,10 @@
         "label": {
           "name": "Profile label",
           "description": "Synthetic label, 1 to 80 characters."
+        },
+        "expected_label": {
+          "name": "Current name",
+          "description": "Reject changes if the name has changed."
         }
       }
     },
@@ -47,13 +51,22 @@
         "profile_id": {
           "name": "Profile ID",
           "description": "Identifier returned by create or list profiles."
+        },
+        "expected_label": {
+          "name": "Current name",
+          "description": "Reject changes if the name has changed."
         }
       }
     },
     "list_profiles": {
       "name": "List profiles",
-      "description": "Return all profiles, including archived profiles.",
-      "fields": {}
+      "description": "List active profiles and, for administrators, archived profiles.",
+      "fields": {
+        "counts": {
+          "name": "Activity count",
+          "description": "Count activities for archived profiles."
+        }
+      }
     },
     "start_activity": {
       "name": "Start an activity",
@@ -620,6 +633,38 @@
           "description": "Identifier returned by create or list profiles."
         }
       }
+    },
+    "restore_profile": {
+      "name": "Reactivate a profile",
+      "description": "Show the profile and its history again.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "archived_at": {
+          "name": "Archive timestamp",
+          "description": "Exact timestamp returned by the profile list."
+        }
+      }
+    },
+    "delete_profile": {
+      "name": "Permanently delete a profile",
+      "description": "Permanently delete an archived profile and all its activities.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "archived_at": {
+          "name": "Archive timestamp",
+          "description": "Exact timestamp returned by the profile list."
+        },
+        "confirm_label": {
+          "name": "Confirmation name",
+          "description": "Type the exact archived profile name."
+        }
+      }
     }
   },
   "exceptions": {
@@ -718,6 +763,9 @@
     },
     "overlap": {
       "message": "The session overlaps another session."
+    },
+    "profile_changed": {
+      "message": "The profile changed. Refresh the list."
     }
   },
   "selector": {

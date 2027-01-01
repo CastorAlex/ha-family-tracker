@@ -18,7 +18,15 @@ views:
       - type: custom:family-tracker-card
 ```
 
-Administrators use + to create profiles. Under Configure select trusted active accounts only. Empty means admins only. Members can view, add, edit and delete records across **all household profiles** including archived history via API. Only admins manage profiles, back up or export. If necessary allow dashboard access and restrict view visibility to intended users. Visibility grants no API permissions. Verify revocation on the next request. Previously viewed copies and in-flight operations cannot be recalled.
+## Profile management
+
+Use the gear next to the profile selector to create, rename or archive profiles as an administrator. Finish running activities first. Archiving hides the profile on all dashboards. Select **Refresh** on other devices. Expand **Archived profiles** to reactivate a profile with its history, even when the active list is empty.
+
+Before permanent deletion check the name, archive date and activity count. If names match, reactivate and check the history first. The optional download creates a verified server backup of **all profiles** and downloads an unencrypted copy. Use an encrypted device with cloud sync disabled. Check the file before reopening the confirmation. Enter the exact name and choose **Delete permanently**. This removes the profile, history, notes and replay records from the live database. There is no undo. Existing backups and exports remain intact. Check the profile list after a network error.
+
+## Access
+
+Under Configure select trusted active accounts only. Empty means admins only. Members can view, add, edit and delete records across **all household profiles** including archived history via API. Only admins manage profiles, back up or export. If necessary allow dashboard access and restrict view visibility to intended users. Visibility grants no API permissions. Verify revocation on the next request. Previously viewed copies and in-flight operations cannot be recalled.
 
 Choose a profile on each client. Sessions are shared. Retry uncertain writes within the same card. After closing, review history before re-entering anything. Set device time zone to match HA. Missing and repeated wall times are rejected.
 

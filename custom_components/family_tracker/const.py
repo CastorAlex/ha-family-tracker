@@ -3,7 +3,14 @@
 DOMAIN = "family_tracker"
 SCHEMA_VERSION = 6
 DATABASE_NAME = "family_tracker.sqlite3"
-SERVICES = ("create_profile", "rename_profile", "archive_profile", "list_profiles")
+SERVICES = (
+    "create_profile",
+    "rename_profile",
+    "archive_profile",
+    "restore_profile",
+    "delete_profile",
+    "list_profiles",
+)
 
 ACTIVITIES = (
     "dashboard",

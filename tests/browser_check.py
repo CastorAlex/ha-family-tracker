@@ -133,6 +133,11 @@ def exercise(browser, store, output):
     a.set_viewport_size({"width": 320, "height": 730})
     check_size(a)
     a.set_viewport_size({"width": 375, "height": 812})
+    action(a, "manage").click()
+    action(a, "archive_profile:0").click()
+    a.locator("dialog button[type=submit]").click()
+    ready(a)
+    expect(a.get_by_role("alert")).to_contain_text("Terminez les activités")
     tap(a, "sleep")
     tap(a, "left")
     tap(b, "refresh")
@@ -239,9 +244,64 @@ def exercise(browser, store, output):
         a.locator("dialog button[type=submit]").click()
     assert download.value.suggested_filename == "family-tracker.csv"
     ready(a)
+
+    def manage(mode, archived=False):
+        action(a, "manage").click()
+        if archived:
+            a.locator("dialog summary").click()
+        action(a, mode + ":0").click()
+
+    def submit_profile():
+        a.locator("dialog button[type=submit]").click()
+        ready(a)
+
+    action(b, "manage").click()
+    action(b, "rename_profile:0").click()
+    b.locator("dialog input").fill("Conflict")
+    manage("rename_profile")
+    a.locator("dialog input").fill("Essai <A>")
+    submit_profile()
+    expect(a.locator("#profile")).to_contain_text("Essai <A>")
+    b.locator("dialog button[type=submit]").click()
+    ready(b)
+    expect(b.get_by_role("alert")).to_contain_text("Profile changed")
+    expect(b.locator("#profile")).to_contain_text("Essai <A>")
+    manage("archive_profile")
+    submit_profile()
+    assert not a.evaluate("card.pid")
+    action(b, "manage").click()
+    b.locator("dialog summary").click()
+    action(b, "delete_profile:0").click()
+    b.locator("dialog input").fill("Essai <A>")
+    manage("restore_profile", True)
+    submit_profile()
+    expect(a.locator("#profile")).to_contain_text("Essai <A>")
+    manage("archive_profile")
+    submit_profile()
+    b.locator("dialog button[type=submit]").click()
+    ready(b)
+    expect(b.get_by_role("alert")).to_contain_text("Profile changed")
+    manage("delete_profile", True)
+    check_size(a)
+    with a.expect_download() as backup:
+        action(a, "copyAll").click()
+    assert backup.value.suggested_filename == "family-tracker.bak"
+    ready(a)
+    manage("delete_profile", True)
+    a.locator("dialog input").fill("essai <A>")
+    expect(a.locator("dialog button[type=submit]")).to_be_disabled()
+    a.locator("dialog input").fill("Essai <A>")
+    submit_profile()
+    assert [p["id"] for p in store.execute("list_profiles")["profiles"]] == [other]
+    manage("archive_profile")
+    submit_profile()
+    assert not a.evaluate("card.profiles.length")
+    manage("restore_profile", True)
+    submit_profile()
     a.evaluate("window.allowed=true;connect(true,false)")
     ready(a)
     tap(a, "pick:0")
+    assert action(a, "manage").count() == 0
     assert action(a, "create_profile").count() == 0
     tap(a, "tab:history")
     assert action(a, "export_csv").count() == action(a, "backup").count() == 0

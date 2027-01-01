@@ -37,6 +37,10 @@
         "label": {
           "name": "Nom du profil",
           "description": "Nom fictif de 1 à 80 caractères."
+        },
+        "expected_label": {
+          "name": "Nom actuel",
+          "description": "Refuser si le nom a changé."
         }
       }
     },
@@ -47,13 +51,22 @@
         "profile_id": {
           "name": "Identifiant du profil",
           "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "expected_label": {
+          "name": "Nom actuel",
+          "description": "Refuser si le nom a changé."
         }
       }
     },
     "list_profiles": {
       "name": "Lister les profils",
-      "description": "Retourner tous les profils, y compris les profils archivés.",
-      "fields": {}
+      "description": "Lister les profils actifs et, pour les administrateurs, les profils archivés.",
+      "fields": {
+        "counts": {
+          "name": "Nombre d’activités",
+          "description": "Compter les activités des profils archivés."
+        }
+      }
     },
     "start_activity": {
       "name": "Démarrer une activité",
@@ -620,6 +633,38 @@
           "description": "Identifiant retourné par la création ou la liste des profils."
         }
       }
+    },
+    "restore_profile": {
+      "name": "Réactiver un profil",
+      "description": "Afficher de nouveau le profil et son historique.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "archived_at": {
+          "name": "Date d’archivage",
+          "description": "Valeur exacte renvoyée par la liste des profils."
+        }
+      }
+    },
+    "delete_profile": {
+      "name": "Supprimer définitivement un profil",
+      "description": "Supprimer un profil archivé et toutes ses activités. Cette action est irréversible.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "archived_at": {
+          "name": "Date d’archivage",
+          "description": "Valeur exacte renvoyée par la liste des profils."
+        },
+        "confirm_label": {
+          "name": "Nom à confirmer",
+          "description": "Saisir le nom exact du profil archivé."
+        }
+      }
     }
   },
   "exceptions": {
@@ -718,6 +763,9 @@
     },
     "overlap": {
       "message": "La séance chevauche une autre séance."
+    },
+    "profile_changed": {
+      "message": "Le profil a changé. Actualisez la liste."
     }
   },
   "selector": {

@@ -10,6 +10,10 @@ Journal familial local et bilingue pour Home Assistant. Le tableau de bord mobil
 
 **Données fictives uniquement avant validation sur le matériel réel.** Les exemples d’actions des guides 0.1 à 0.7 concernent ces anciennes versions. La carte 1.0 remplace les appels de services par une route POST privée. Une installation 0.7 doit mettre à jour le composant et le JS ensemble.
 
+## Gestion des profils
+
+Les administrateurs ouvrent **Gérer les profils** avec la roue dentée du sélecteur. L’archivage masque un profil sur tous les appareils et conserve son historique. Seuls les profils archivés peuvent être supprimés définitivement. Voir les [précautions de sauvegarde](docs/installation-fr.md).
+
 ## Langue du tableau de bord
 
 La carte suit la langue de Home Assistant, y compris le français canadien. Le bouton FR ou EN change la langue de la carte jusqu’au rechargement. Pour ouvrir la carte en français même si Home Assistant est en anglais, utilisez cette configuration dans le tableau de bord.

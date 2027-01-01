@@ -22,7 +22,15 @@ views:
 
 ## Droits et utilisation
 
-Un administrateur crée les profils avec +. Dans Configurer sur l’intégration, sélectionner uniquement les comptes actifs qui peuvent lire, saisir, corriger et supprimer les entrées de **tous les profils du foyer**, y compris l’historique archivé via API. Vide signifie administrateurs seuls. Aucun cloisonnement entre membres. Retirer un membre et vérifier le refus dès l’appel suivant. Les copies déjà vues et les requêtes en cours ne sont pas révocables. L’administration des profils, les sauvegardes et le CSV sont réservés aux administrateurs. Refuser l’usage si ces droits partagés sont trop larges.
+## Gestion des profils
+
+Dans la roue dentée à côté du sélecteur, un administrateur peut créer, renommer ou archiver un profil actif. Terminer d’abord les activités en cours. L’archivage masque le profil du tableau de bord pour tout le foyer. Ouvrir **Profils archivés** pour le réactiver sans perte, même si aucun profil actif ne reste. Sur un autre appareil, utiliser **Actualiser**.
+
+Pour supprimer un profil archivé, vérifier son nom, la date d’archivage et le nombre d’activités. En cas de doute entre deux profils, réactiver le profil et vérifier son historique. Le téléchargement facultatif crée une sauvegarde vérifiée de **tous les profils** sur le serveur puis demande au navigateur de télécharger une copie non chiffrée. Utiliser un appareil chiffré sans synchronisation et vérifier le fichier avant de rouvrir la confirmation. Saisir le nom exact puis choisir **Supprimer définitivement**. Le profil, son historique, ses notes et ses réponses de reprise disparaissent de la base active. Aucun retour arrière dans la carte. Les copies et exports existants restent intacts. En cas de coupure, vérifier la liste avant de reprendre.
+
+## Accès
+
+Dans Configurer sur l’intégration, sélectionner uniquement les comptes actifs qui peuvent lire, saisir, corriger et supprimer les entrées de **tous les profils du foyer**, y compris l’historique archivé via API. Vide signifie administrateurs seuls. Aucun cloisonnement entre membres. Retirer un membre et vérifier le refus dès l’appel suivant. Les copies déjà vues et les requêtes en cours ne sont pas révocables. L’administration des profils, les sauvegardes et le CSV sont réservés aux administrateurs. Refuser l’usage si ces droits partagés sont trop larges.
 
 Sélection explicite par client, séances partagées. En cas de réponse perdue, réessayer dans la même carte. Après fermeture, relire l’historique avant de ressaisir. Les heures saisies sont celles de l’appareil, régler le même fuseau que HA. Les heures locales manquantes ou répétées sont refusées. Les corrections d’une autre valeur conservent l’heure inchangée.
 

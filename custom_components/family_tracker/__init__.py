@@ -109,14 +109,24 @@ def _schemas():
             probatio.Optional("offset"): int,
         },
         "create_profile": {probatio.Required("label"): str, probatio.Optional("request_id"): str},
-        "rename_profile": {probatio.Required("profile_id"): str, probatio.Required("label"): str},
-        "archive_profile": {probatio.Required("profile_id"): str},
-        "list_profiles": {},
+        "rename_profile": {
+            **profile,
+            probatio.Required("label"): str,
+            probatio.Optional("expected_label"): str,
+        },
+        "archive_profile": {**profile, probatio.Optional("expected_label"): str},
+        "restore_profile": {**profile, probatio.Required("archived_at"): str},
+        "delete_profile": {
+            **profile,
+            probatio.Required("archived_at"): str,
+            probatio.Required("confirm_label"): str,
+        },
+        "list_profiles": {probatio.Optional("counts"): bool},
     }
     for name in ("add_movement", "undo_movement", "stop_activity"):
         schemas[name] = {**schemas[name], probatio.Optional("revision"): int}
 
-    schemas["backup"] = {}
+    schemas["backup"] = {probatio.Optional("download"): bool}
     schemas["export_csv"] = {
         **profile,
         probatio.Required("from_at"): str,
@@ -126,7 +136,15 @@ def _schemas():
 
 
 SCHEMAS = _schemas()
-ADMIN = {"create_profile", "archive_profile", "rename_profile", "backup", "export_csv"}
+ADMIN = {
+    "create_profile",
+    "archive_profile",
+    "rename_profile",
+    "restore_profile",
+    "delete_profile",
+    "backup",
+    "export_csv",
+}
 
 
 async def dispatch(hass, user_id, action, data):
@@ -147,6 +165,8 @@ async def dispatch(hass, user_id, action, data):
         if action not in SCHEMAS or not isinstance(data, dict):
             raise StorageError("invalid_action")
         args = SCHEMAS[action](data)
+        if not user.is_admin and action == "list_profiles":
+            args = {**args, "active_only": True}
         return await hass.async_add_executor_job(
             entry.runtime_data.execute, action, args, hass.config.time_zone
         )

@@ -76,6 +76,15 @@ async def test_profiles_persist_after_reload(hass, hass_admin_user):
     assert (await call("list_profiles"))["profiles"] == [archived, second]
     assert archived["id"] == first["id"]
     assert archived["archived_at"] is not None
+    await call("restore_profile", profile_id=first["id"], archived_at=archived["archived_at"])
+    again = (await call("archive_profile", profile_id=first["id"]))["profile"]
+    await call(
+        "delete_profile",
+        profile_id=first["id"],
+        archived_at=again["archived_at"],
+        confirm_label="Fictif C",
+    )
+    assert (await call("list_profiles"))["profiles"] == [second]
     with pytest.raises(ServiceValidationError) as err:
         await call("create_profile", label=" ")
     assert err.value.translation_key == "invalid_label"
@@ -383,10 +392,26 @@ async def test_private_http(
             )
         ).json()
     )
-    for name in ("create_profile", "rename_profile", "archive_profile", "backup", "export_csv"):
+    for name in (
+        "create_profile",
+        "rename_profile",
+        "archive_profile",
+        "restore_profile",
+        "delete_profile",
+        "backup",
+        "export_csv",
+    ):
         assert (await post(name, headers=member)).status == 403
     period = {"profile_id": pid, "from_at": "2000-01-01T00:00Z", "until": "2100-01-01T00:00Z"}
     assert label in (await (await post("export_csv", period)).json())["response"]["csv"]
+    archived = (await (await post("archive_profile", {"profile_id": pid})).json())["response"][
+        "profile"
+    ]
+    listing = await (await post("list_profiles", headers=member)).json()
+    assert listing["response"]["profiles"] == []
+    assert (await post("backup", {"download": True}, member)).status == 403
+    invalid = {"profile_id": pid, "archived_at": archived["archived_at"], "confirm_label": "wrong"}
+    assert (await (await post("delete_profile", invalid)).json())["error"] == "invalid_label"
     assert label not in caplog.text
     hass.config_entries.async_update_entry(entry, options={"members": []})
     assert (await post("dashboard", {"profile_id": pid}, member)).status == 403

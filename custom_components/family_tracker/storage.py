@@ -4,6 +4,7 @@ Every operation owns and closes its connection. The lock serializes complete
 transactions and close, even if an awaiting coroutine is cancelled.
 """
 
+from base64 import b64encode
 from contextlib import closing
 from datetime import UTC, datetime
 import json
@@ -17,6 +18,27 @@ from .const import ACTIVITIES, SCHEMA_VERSION
 from .schema import StorageError as StorageError
 from .schema import initialize, snapshot, validate
 from .transfer import export_csv
+
+
+def _delete_profile(db, pid):
+    # Creation requests identify their owner in the response. Other commands
+    # store it in the second element of the serialized command.
+    db.execute(
+        """DELETE FROM requests WHERE json_extract(command,'$[1].profile_id')=?1
+        OR json_extract(result,'$.profile.id')=?1""",
+        (pid,),
+    )
+    # Source triggers remove journal entries and cascade to children.
+    for statement in (
+        "DELETE FROM movements WHERE session_id IN (SELECT id FROM sessions WHERE profile_id=?)",
+        "DELETE FROM sides WHERE session_id IN (SELECT id FROM care WHERE profile_id=?)",
+        "DELETE FROM sessions WHERE profile_id=?",
+        "DELETE FROM care WHERE profile_id=?",
+        "DELETE FROM blood_pressure WHERE profile_id=?",
+        "DELETE FROM changes WHERE profile_id=?",
+        "DELETE FROM profiles WHERE id=?",
+    ):
+        db.execute(statement, (pid,))
 
 
 class ProfileStore:
@@ -109,20 +131,28 @@ class ProfileStore:
                     if action == "backup":
                         validate(db, SCHEMA_VERSION)
                         target = snapshot(self.path.resolve(), db, SCHEMA_VERSION)
+                        if data.get("download"):
+                            return {"content": b64encode(target.read_bytes()).decode("ascii")}
                         return {"filename": target.name, "schema": SCHEMA_VERSION}
                     if action == "export_csv":
                         return export_csv(db, data, zone)
                     if action in ACTIVITIES:
                         return activities.execute(db, action, data, zone)
                     if action == "list_profiles":
-                        return {
-                            "profiles": [
-                                dict(row)
-                                for row in db.execute(
-                                    "SELECT id, label, archived_at FROM profiles ORDER BY rowid"
-                                )
-                            ]
-                        }
+                        query = "SELECT id, label, archived_at FROM profiles ORDER BY rowid"
+                        profiles = [
+                            dict(row)
+                            for row in db.execute(query)
+                            if not data.get("active_only") or not row["archived_at"]
+                        ]
+                        if data.get("counts"):
+                            for item in profiles:
+                                if item["archived_at"]:
+                                    item["count"] = db.execute(
+                                        "SELECT count(*) FROM journal WHERE profile_id=?",
+                                        (item["id"],),
+                                    ).fetchone()[0]
+                        return {"profiles": profiles}
                     if action == "create_profile":
                         if "request_id" in data:
                             key = data["request_id"]
@@ -145,14 +175,35 @@ class ProfileStore:
                             "INSERT INTO profiles VALUES (?, ?, NULL)",
                             (profile_id, self._label(data.get("label"))),
                         )
-                    elif action in ("rename_profile", "archive_profile"):
+                    elif action in (
+                        "rename_profile",
+                        "archive_profile",
+                        "restore_profile",
+                        "delete_profile",
+                    ):
                         profile_id = data.get("profile_id")
                         row = db.execute(
                             "SELECT * FROM profiles WHERE id = ?", (profile_id,)
                         ).fetchone()
                         if row is None:
                             raise StorageError("profile_not_found")
-                        if action == "rename_profile":
+                        if data.get("expected_label", row["label"]) != row["label"]:
+                            raise StorageError("profile_changed")
+                        if action in ("restore_profile", "delete_profile"):
+                            if (
+                                not row["archived_at"]
+                                or data.get("archived_at") != row["archived_at"]
+                            ):
+                                raise StorageError("profile_changed")
+                            if action == "delete_profile":
+                                if data.get("confirm_label") != row["label"]:
+                                    raise StorageError("invalid_label")
+                                _delete_profile(db, profile_id)
+                                return {"deleted": True}
+                            db.execute(
+                                "UPDATE profiles SET archived_at=NULL WHERE id=?", (profile_id,)
+                            )
+                        elif action == "rename_profile":
                             if row["archived_at"] is not None:
                                 raise StorageError("profile_archived")
                             db.execute(

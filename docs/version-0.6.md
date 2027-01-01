@@ -1,12 +1,10 @@
-# Family Tracker 0.6.0 | Historique et corrections
+# Family Tracker 0.6.0 | FT-09
 
-Utiliser une instance isolée et des profils fictifs. Arrêter l’instance et copier séparément son composant et son dossier de données avant de remplacer `custom_components/family_tracker`. Au redémarrage, le schéma 6 conserve les profils et les identifiants des entrées. L’entrée de configuration HA reste en version 1.
+Use only the matching development release on an isolated Home Assistant instance with synthetic data. Version 1.0 removed these HA services. Legacy traces may retain parameters and responses. Before upgrading, stop the test instance, preserve the component and entire data directory separately and verify that the copy opens in isolation.
 
-## Essai avec deux administrateurs
+Use two administrators in Developer tools > Actions. Run examples separately. Replace A with a synthetic profile ID. Use distinct request IDs for new writes and explicit offsets for dates.
 
-Dans Outils de développement > Actions (Developer tools > Actions), exécuter chaque exemple séparément. Remplacer A par un identifiant de profil actif obtenu avec `family_tracker.list_profiles`. Choisir des horaires libres et une nouvelle clé de requête pour chaque commande.
-
-### 1. Saisir une séance passée
+## Add a past session
 
 ```yaml
 action: family_tracker.add_session
@@ -19,12 +17,12 @@ data:
   movements:
     - "2025-01-02T09:01:00-05:00"
     - "2025-01-02T09:06:00-05:00"
-response_variable: seance
+response_variable: session
 ```
 
-Pour une contraction, choisir `contraction` et omettre `movements`. Les heures doivent inclure leur décalage UTC. Les mouvements sont strictement croissants et compris dans la séance. Une entrée rétroactive ne doit pas chevaucher une séance du même type et du même profil. Pour les autres suivis, utiliser les [actions de pression](version-0.3.md) et les [actions de soins](version-0.5.md) avec `at` et, pour une séance terminée, `end_at`. Une tétée passée peut ensuite recevoir ses changements de côté dans l’ordre.
+For a contraction select contraction and omit movements. Keep movements within the session.
 
-### 2. Consulter l’historique
+## Read history
 
 ```yaml
 action: family_tracker.event_history
@@ -34,16 +32,16 @@ data:
   from_at: "2025-01-02T00:00:00-05:00"
   until: "2025-01-03T00:00:00-05:00"
   limit: 10
-response_variable: historique
+response_variable: history
 ```
 
-Les résultats sont triés par heure décroissante, puis par identifiant. Le filtre porte sur le début, borne inférieure incluse et borne supérieure exclue. Omettre le type ou les bornes pour élargir la recherche. Les entrées incluent `at_utc` et `at_local`. La limite est de 1 à 100, 25 par défaut.
+Results sort by descending start time, then ID. The start filter includes the lower bound and excludes the upper bound. Omit kind or bounds to expand results. Entries include at_utc and at_local. The limit ranges from 1 to 100 and defaults to 25.
 
-Renvoyer `next_cursor` dans `cursor` avec les mêmes filtres jusqu’à une valeur nulle. Les ajouts ultérieurs sont exclus de ce parcours. Une modification ou une suppression sur le profil impose de repartir de la première page. Les durées en cours sont calculées au moment de chaque lecture. Les anciennes actions de lecture restent disponibles avec leur pagination par décalage.
+Pass next_cursor as cursor with unchanged filters until null. This traversal excludes later inserts. Restart from page one after edits or deletions on the profile. Running durations reflect each read time. Legacy reads still support offsets.
 
-### 3. Corriger une entrée
+## Correct an entry
 
-Remplacer E par `events[0].id` et 3 par la révision réellement lue. La révision peut avancer de plusieurs unités lors d’une opération composée. Toujours reprendre la valeur retournée.
+Replace E with events[0].id and use the actual revision throughout. Child operations can advance revisions by more than one.
 
 ```yaml
 action: family_tracker.update_event
@@ -57,7 +55,7 @@ data:
 response_variable: correction
 ```
 
-Vérifier 480 secondes. Rejouer la même commande après rechargement doit rendre la même réponse. Avec une autre clé et l’ancienne révision, le second administrateur doit recevoir un refus. Relire la séance. Pour déplacer un mouvement, ajouter `child_id` avec son identifiant dans `event.movements`, et utiliser la révision actuelle de la séance.
+Expect 480 seconds. Replay unchanged after reload for the original response. Using a new key with the old revision must fail. Reread and replace M with the first movement ID.
 
 ```yaml
 action: family_tracker.update_event
@@ -69,28 +67,28 @@ data:
   request_id: "ft09-demo-3"
   changes:
     at: "2025-01-02T09:02:00-05:00"
-response_variable: mouvement
+response_variable: movement
 ```
 
-Une correction ne change ni le profil ni le type. Fournir uniquement les champs à modifier. Toute incohérence annule la transaction.
+Send only changed fields. Profile and type are fixed. Inconsistent changes roll back together.
 
-| Type | Champs de changes |
+| Type | Allowed changes |
 |---|---|
-| Tous | `at` pour l’heure de la mesure ou le début |
-| Séances | `end_at` pour la fin ou `null` pour rouvrir si le créneau est libre |
-| contraction, sleep | Début et fin |
-| movements | `add_at` ajoute un mouvement. Avec `child_id`, `at` déplace ce mouvement |
-| blood_pressure | `systolic`, `diastolic`, `pulse`, `note`. Utiliser `null` pour effacer le pouls ou la note |
-| nursing | `side` pour le côté initial, `flip_sides: true` pour inverser toute la tétée, `add_at` avec `side` pour insérer un changement. Avec un identifiant de segment, modifier `at` ou `side` en conservant l’alternance |
-| bottle | `milk_type` parmi breast, formula ou mixed, et `volume_ml` |
-| pump | `volume_ml` obligatoire à la clôture. Remettre ce champ à `null` lors d’une réouverture |
-| diaper | `contents` parmi urine, stool ou both |
+| All | at changes a reading time or start |
+| Sessions | end_at changes the end or reopens with null if free |
+| Contraction and sleep | Start and end only |
+| Movements | add_at inserts a movement. Use child_id and at to move one. |
+| Blood pressure | systolic, diastolic, pulse and note. Clear pulse or note with null. |
+| Nursing | side sets the first side. flip_sides reverses all sides. add_at and side insert a switch. Edit a segment by child_id with at or side while maintaining alternation. |
+| Bottle | milk_type (breast, formula or mixed) and volume_ml |
+| Pump | Supply volume_ml when closing and clear it with null when reopening. |
+| Diaper | contents (urine, stool or both) |
 
-Le premier segment commence avec la tétée. Modifier son début sur la séance. La fin de chaque segment est déterminée par le début du suivant ou la clôture de la tétée.
+Change the first segment start on the nursing session itself. Each segment ends at the next start or the session end.
 
-### 4. Supprimer avec confirmation
+## Confirm deletion
 
-Relire l’entrée et vérifier le profil, l’identifiant et la révision. Ajouter `child_id` pour supprimer seulement un mouvement ou un segment. Sans ce champ, la suppression de la séance inclut tous ses éléments.
+Reread the profile, ID and revision. Try confirm false first. Include child_id to remove only a movement or segment. Otherwise deletion includes every child.
 
 ```yaml
 action: family_tracker.delete_event
@@ -100,36 +98,34 @@ data:
   revision: 5
   request_id: "ft09-demo-4"
   confirm: true
-response_variable: suppression
+response_variable: deletion
 ```
 
-Vérifier d’abord le refus avec `confirm: false`. Supprimer un changement de côté prolonge le segment précédent et fusionne les côtés identiques contigus. Supprimer le premier segment reporte le début au suivant. Pour une tétée à un seul segment, supprimer la séance entière.
+Removing a side change extends the preceding segment and merges adjacent identical sides. Removing the first segment moves the session start to the next one. Delete a single-segment session as a whole. Replay commands and initial responses remain in SQLite after deletion.
 
-Les commandes et leurs réponses initiales sont conservées dans SQLite pour garantir les reprises, même après suppression du journal. Une clé rejouée peut donc rendre une réponse ancienne sans recréer l’entrée. La suppression ne constitue pas un effacement des traces, des sauvegardes ni de cette mémoire de reprise.
-
-### 5. Comparer les bilans avant et après correction
+## Compare statistics before and after editing
 
 ```yaml
 action: family_tracker.event_stats
 data:
   profile_id: "A"
   window: 7d
-response_variable: bilan
+response_variable: summary
 ```
 
-Pour un essai dans cette fenêtre, remplacer les dates précédentes par celles d’hier. `today` commence à minuit dans le fuseau HA. Les périodes `24h`, `7d`, `14d` et `30d` sont glissantes, en multiples de 24 heures. La borne finale est exclue.
+For a current test use yesterday in the examples. Compare today from HA local midnight with rolling 24h, 7d, 14d and 30d windows.
 
-- `counts` compte les événements ponctuels et les débuts par type. `durations` donne les secondes réellement comprises dans la fenêtre, séances ouvertes comprises.
-- `movement_count` et `movements` suivent les heures individuelles. `points` fournit les données chronologiques pour les graphiques. Distinguer `started_in_window` des secondes intersectées. Les segments bruts gardent leurs bornes originales.
-- `totals` sépare les côtés, le volume bu au biberon et le volume exprimé. Les volumes sont rattachés au début du soin. Une couche mixte vaut une entrée et alimente les deux sous-totaux.
-- Pour contrôler un jour local passé, utiliser aussi `care_summary` avec `day`. Vérifier une sieste de 23 h 30 à 0 h 30 et les deux changements d’heure. Refaire les essais sur le deuxième profil et vérifier le refus d’un compte sans droits administratifs.
+- counts tracks point events and starts by type. durations clips seconds to the window.
+- movement_count and movements use individual times. points supplies chronological chart data. Distinguish started_in_window from overlapping seconds. Raw segments retain their boundaries.
+- totals separates nursing sides, bottle intake and pumped volume. Assign volumes to starts. Mixed diapers count once and in both subtotals.
+- Check past days with care_summary and day. Test sleep from 23:30 to 00:30 and both daylight saving transitions.
 
-## Retour arrière et validation
+## Migration and rollback
 
-Avant de migrer, le composant sauvegarde la base sous `family_tracker.sqlite3.vN-*.bak` dans le dossier des données. Il teste la restauration en mémoire et compare les tables avant de créer l’index des événements et les identifiants des enfants dans une transaction. Les schémas 1 à 5 sont acceptés.
+Target SQLite schema 6. Before migrating an older supported schema, the component locks writes, copies the database through SQLite and tests restoration in memory. Check integrity, version and records before proceeding. Inspect the source after failure and never rely on interrupted copies. Local snapshots cannot protect against disk loss.
 
-1. Arrêter l’instance d’essai. Conserver séparément le dossier complet de version 0.6, y compris les modifications postérieures à la migration.
-2. Pour revenir à 0.5, restaurer la copie v5 vérifiée dans un dossier vierge sous `family_tracker/family_tracker.sqlite3`. Contrôler `PRAGMA quick_check` et `PRAGMA user_version` (ok et 5). Remettre le composant du commit `34eb84c`. Pour une autre version source, utiliser sa sauvegarde et le composant correspondant.
-3. Redémarrer la copie isolée et comparer profils, historiques, mesures, séances ouvertes, mouvements et segments. Ne jamais abaisser le numéro de schéma à la main.
+1. Stop the test instance. Save the complete upgraded directory separately. Pre-migration backups exclude later changes.
+2. To return to 0.5, restore a verified `family_tracker.sqlite3.v5-*.bak` as `family_tracker/family_tracker.sqlite3` in a fresh configuration with matching code. For earlier sources use their own schema and code. Never mix SQLite sidecars or manually lower the schema version.
+3. Check that `PRAGMA quick_check` returns `ok` and `PRAGMA user_version` matches. Restart in isolation and compare profiles, history, open sessions and child records.
 
-Les [commandes de validation](version-0.1.md#tests-reproductibles) ciblent Ubuntu 24.04, Home Assistant 2026.10.4, Python 3.14.2, pytest-homeassistant-custom-component 0.13.375 et Ruff 0.14.14. Les résultats Linux figurent dans la PR. Les profils archivés restent en lecture seule. L’accès est réservé aux administrateurs actifs identifiés. Les bilans rendent les points de la fenêtre en une réponse. Les essais de grande volumétrie, l’interface mobile et les validations de production restent à faire.
+Run the [Linux checks](version-0.1.md#reproducible-tests) with the dependencies from this release. Test restarts, migration failures and retries. Physical validation and indirect access checks remain separate.

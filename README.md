@@ -1,30 +1,45 @@
 # Family Tracker 1.0.0
 
-Journal familial local et bilingue pour Home Assistant. Le tableau de bord mobile Famille réunit les boires, couches, sommeil, contractions, mouvements, pression, corrections et statistiques. Aucun avis clinique.
+Family Tracker is a local household journal for Home Assistant. Its mobile dashboard tracks feeding, pumping, diapers, sleep, contractions, movements and blood pressure. You can correct records and review totals. The integration provides no medical advice.
 
-- [Installation privée sur Yellow et retour arrière](docs/installation-fr.md)
-- [Private install, backup and rollback](docs/installation-en.md)
-- [Recette obligatoire sur matériel réel](docs/recette.md)
-- [Audit des accès et limites](docs/audit-1.0.md)
-- [Notes de version](CHANGELOG.md), [consignes](AGENTS.md), [spécifications](docs/specifications.md), [backlog](docs/backlog.md)
+**Use synthetic data until the [Yellow and two-phone checklist](docs/acceptance.md) passes.** Authorized household members share access to all profiles. Review the [access and storage audit](docs/audit-1.0.md) before enabling access.
 
-**Données fictives uniquement avant validation sur le matériel réel.** Les exemples d’actions des guides 0.1 à 0.7 concernent ces anciennes versions. La carte 1.0 remplace les appels de services par une route POST privée. Une installation 0.7 doit mettre à jour le composant et le JS ensemble.
+## Getting started
 
-## Gestion des profils
+Follow the [installation, backup and rollback guide](docs/installation.md). When upgrading from 0.7, replace the component and dashboard JavaScript together. Version 1.0 uses authenticated POST requests. The service examples in the 0.1 to 0.7 guides only work with their original versions.
 
-Les administrateurs ouvrent **Gérer les profils** avec la roue dentée du sélecteur. L’archivage masque un profil sur tous les appareils et conserve son historique. Seuls les profils archivés peuvent être supprimés définitivement. Voir les [précautions de sauvegarde](docs/installation-fr.md).
+Administrators can open **Manage profiles** from the gear beside the profile selector. Archiving hides a profile across devices and keeps its history. Only archived profiles can be permanently deleted. Read the [backup precautions](docs/installation.md#profile-management) first.
 
-## Langue du tableau de bord
+## Dashboard language
 
-La carte suit la langue de Home Assistant, y compris le français canadien. Le bouton FR ou EN change la langue de la carte jusqu’au rechargement. Pour ouvrir la carte en français même si Home Assistant est en anglais, utilisez cette configuration dans le tableau de bord.
+The card follows Home Assistant's language, including Canadian French. The FR or EN button overrides that choice until reload. To set a default, use this configuration with `en` for English or `fr` for French.
 
 ```yaml
 type: custom:family-tracker-card
-language: fr
+language: en
 ```
 
-Use `language: en` for English or omit `language` to follow Home Assistant. The FR or EN button switches languages until reload.
+## Development
 
-## Reproduire les contrôles
+Read the [development guidelines](AGENTS.md), [specification](docs/specifications.md), [backlog](docs/backlog.md) and [changelog](CHANGELOG.md). Write documentation, code comments and GitHub discussions in English. The interface supports French and English.
 
-Sous Ubuntu 24.04 avec Python 3.14.2, installer requirements-test.txt dans un environnement vierge. Exécuter `python -m pip check`, `python -m ruff check .`, `python -m ruff format --check .` et `python -m pytest -q`. Dans un second environnement, installer playwright==1.56.0 puis `python -m playwright install --with-deps chromium` et `python tests/browser_check.py`. Construire le ZIP vérifié avec `python build_release.py`. La CI privée réalise ces étapes sur les demandes de fusion et sur main.
+To reproduce CI on Ubuntu 24.04 with Python 3.14.2, start in a fresh virtual environment.
+
+```sh
+python -m pip install -r requirements-test.txt
+python -m pip check
+python -m ruff check .
+python -m ruff format --check .
+python -m pytest -q
+python build_release.py
+```
+
+Run the browser checks in a separate environment.
+
+```sh
+python -m pip install playwright==1.56.0
+python -m playwright install --with-deps chromium
+python tests/browser_check.py
+```
+
+CI runs on pull requests to main and pushes to main. The package job verifies the archive checksum after both test jobs pass.

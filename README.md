@@ -10,6 +10,17 @@ Journal familial local et bilingue pour Home Assistant. Le tableau de bord mobil
 
 **Données fictives uniquement avant validation sur le matériel réel.** Les exemples d’actions des guides 0.1 à 0.7 concernent ces anciennes versions. La carte 1.0 remplace les appels de services par une route POST privée. Une installation 0.7 doit mettre à jour le composant et le JS ensemble.
 
+## Langue du tableau de bord
+
+La carte suit la langue de Home Assistant, y compris le français canadien. Le bouton FR ou EN change la langue de la carte jusqu’au rechargement. Pour ouvrir la carte en français même si Home Assistant est en anglais, utilisez cette configuration dans le tableau de bord.
+
+```yaml
+type: custom:family-tracker-card
+language: fr
+```
+
+Use `language: en` for English or omit `language` to follow Home Assistant. The FR or EN button switches languages until reload.
+
 ## Reproduire les contrôles
 
 Sous Ubuntu 24.04 avec Python 3.14.2, installer requirements-test.txt dans un environnement vierge. Exécuter `python -m pip check`, `python -m ruff check .`, `python -m ruff format --check .` et `python -m pytest -q`. Dans un second environnement, installer playwright==1.56.0 puis `python -m playwright install --with-deps chromium` et `python tests/browser_check.py`. Construire le ZIP vérifié avec `python build_release.py`. La CI privée réalise ces étapes sur les demandes de fusion et sur main.

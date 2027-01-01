@@ -8,3 +8,5 @@
 - Test errors and restarts. Add a regression test for each fix. Run pytest and the configured style checks. Report versions, results, skipped checks and blockers. Update the documentation.
 - Back up and test restoration before migration. Reject newer schemas. Never silently recreate a damaged database. Retain data when removing the integration.
 - Never generate medical advice or diagnostic alerts. Use plain Quebec French for French UI text. Avoid em dashes.
+
+- Branch each ticket from dev and target dev. Only promote dev to main through a release PR. Keep distribution link-only and never submit to the default catalog.

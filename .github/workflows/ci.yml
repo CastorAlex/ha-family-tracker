@@ -1,12 +1,34 @@
 name: Tests
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
 permissions:
   contents: read
 jobs:
+  promotion:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require a same-repository dev PR for main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" && "$GITHUB_HEAD_REF" == dev ]]
+      - uses: actions/checkout@v6
+        if: github.base_ref == 'main'
+        with:
+          fetch-depth: 0
+      - name: Require a stable version increase
+        if: github.base_ref == 'main'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          old=$(git show "$BASE:custom_components/family_tracker/manifest.json" | jq -r .version)
+          new=$(python -c 'import build_release as b; print(b.version())')
+          dpkg --compare-versions "$new" gt "$old"
+
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -36,18 +58,60 @@ jobs:
 
 
   package:
-    needs: [test, browser]
+    needs: [promotion, test, browser]
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14.2'
+      - id: version
+        run: echo "version=$(python -c 'import build_release as b; print(b.version())')" >> "$GITHUB_OUTPUT"
       - run: python build_release.py
-      - run: cd dist && sha256sum --check family-tracker-1.0.0.zip.sha256
+      - run: cd dist && sha256sum --check family-tracker-${{ steps.version.outputs.version }}.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: family-tracker-1.0.0
-          path: dist/family-tracker-1.0.0.zip*
+          name: family-tracker-${{ steps.version.outputs.version }}
+          path: dist/family-tracker-${{ steps.version.outputs.version }}.zip*
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'CastorAlex/ha-family-tracker'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: read
+    concurrency: stable-release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.package.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: family-tracker-${{ needs.package.outputs.version }}
+      - name: Publish the tested merge from dev
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/commits/$GITHUB_SHA/pulls" |
+            jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '
+              any(.[]; .merged_at != null and .merge_commit_sha == $sha and
+                .base.ref == "main" and .head.ref == "dev" and .head.repo.full_name == $repo)'
+          test "$(gh api "$api/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          sha256sum --check "family-tracker-$VERSION.zip.sha256"
+          tag="v$VERSION"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            test "$(gh api "$api/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+            exit 0
+          fi
+          gh api "$api/git/matching-refs/tags/$tag" |
+            jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)'
+          gh api "$api/contents/CHANGELOG.md?ref=$GITHUB_SHA" --jq .content | base64 -d |
+            awk -v v="$VERSION" '/^## / {show=($2==v); next} show' > notes.md
+          grep -q '[^[:space:]]' notes.md
+          gh release create "$tag" "family-tracker-$VERSION.zip" "family-tracker-$VERSION.zip.sha256" \
+            -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Family Tracker $VERSION" --notes-file notes.md

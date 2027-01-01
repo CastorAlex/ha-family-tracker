@@ -16,5 +16,6 @@
 | 1.0.x | FT-12 | Select English or French on the card and check Quebec French pediatric terms on mobile. |
 | 1.0.x | FT-13 | Rename, archive, reactivate and permanently delete a profile from the card. |
 | Development | FT-14 | Review repository and GitHub text in English. Verify the archive includes the English guides and both UI translations. |
+| 1.1.0 | FT-15 | Verify dev promotion, stable releases and installation by link with the bundled dashboard. |
 
 Use synthetic data only. Postpone deployment if access or restoration checks fail.

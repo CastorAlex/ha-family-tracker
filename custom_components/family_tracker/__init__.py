@@ -1,8 +1,13 @@
-"""Family Tracker 1.0."""
+"""Family Tracker 1.1."""
 
 from pathlib import Path
 
-from homeassistant.components.http import KEY_HASS, KEY_HASS_USER, HomeAssistantView
+from homeassistant.components.http import (
+    KEY_HASS,
+    KEY_HASS_USER,
+    HomeAssistantView,
+    StaticPathConfig,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
@@ -214,5 +219,10 @@ class PrivateView(HomeAssistantView):
 
 
 async def async_setup(hass, config):
+    # Serve only the bundled module. Revalidate the stable URL after upgrades.
+    card = Path(__file__).with_name("family-tracker.js")
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig("/family_tracker/family-tracker.js", str(card), False)]
+    )
     hass.http.register_view(PrivateView)
     return True

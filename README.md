@@ -1,4 +1,4 @@
-# Family Tracker 1.1.0
+# Family Tracker 1.2.0
 
 Family Tracker is a local household journal for Home Assistant. Its mobile dashboard tracks feeding, pumping, diapers, sleep, contractions, movements and blood pressure. You can correct records and review totals. The integration provides no medical advice.
 
@@ -9,6 +9,12 @@ Family Tracker is a local household journal for Home Assistant. Its mobile dashb
 Use **Marketplace > Add from link** with `https://github.com/CastorAlex/ha-family-tracker`. This integration is distributed outside the default catalog. Follow the [installation, backup and rollback guide](docs/installation.md). Replace the old dashboard resource once with `/family_tracker/family-tracker.js`. Version 1.0 uses authenticated POST requests. The service examples in the 0.1 to 0.7 guides only work with their original versions.
 
 Administrators can open **Manage profiles** from the gear beside the profile selector. Archiving hides a profile across devices and keeps its history. Only archived profiles can be permanently deleted. Read the [backup precautions](docs/installation.md#profile-management) first.
+
+## Default profile
+
+Select a profile and choose **Open this profile by default** at the bottom of the Baby tab. This applies to your Home Assistant account in this browser. Switching profiles does not replace the default unless you press the button again on another profile. On the saved profile, choose **Clear default profile** to return to the picker on startup.
+
+Only an active profile returned by the authenticated API can open automatically. If the saved profile is archived or deleted, choose another one. Clearing site data also clears the preference.
 
 ## Dashboard language
 
@@ -47,3 +53,9 @@ Start each ticket from dev and open its PR against dev. Only a PR from this repo
 Require promotion, test, browser and package checks on both protected branches. On main, after the tests and checksum pass, CI verifies the merged PR and publishes a GitHub release tagged vX.Y.Z at the tested commit. The attached archive is for recovery. Marketplace installs the component from the tagged source tree. Do not submit this repository to the default catalog. Anyone can find a public repository on GitHub.
 
 The historical action descriptions in docs/legacy-services.yaml are reference material for pre-1.0 versions only.
+
+## Simple mode
+
+On the Baby tab, select **Simple mode** to log a feed or the start of sleep with one tap. Each tap saves the current time. A feed counts once without adding any milk volume. A sleep start has no duration and needs no wake-up entry. Use History to correct the time or add an earlier entry. Finish any running nursing or sleep timer first.
+
+Set `mode: simple` in the card configuration to start in this mode. The default is advanced. Switch back with **Advanced mode** for timers and detailed entries.

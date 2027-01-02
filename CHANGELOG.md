@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Log a feed or a sleep start with one tap in Simple mode. A feed counts without adding milk volume. A sleep start records the time without running a timer or adding sleep duration. Advanced mode remains the default. Set `mode: simple` on the card to open in Simple mode.
+- Choose **Open this profile by default** on the Baby tab to remember an active profile for this account and browser. Clear the preference on the saved profile.
+- Back up before updating. Restart Home Assistant and reload the dashboard on each device. The resource URL and database schema are unchanged. Older cards cannot interpret the new entries. Keep a verified pre-upgrade backup for rollback.
+
 ## 1.1.0
 
 - FT-15 adds Marketplace installation by GitHub link and bundles the dashboard module. Replace the old /local resource once. Restart Home Assistant after installation.

@@ -161,7 +161,7 @@ def test_translation_keys_and_versions():
     assert en == json.loads((PACKAGE / "strings.json").read_text(encoding="utf-8"))
     assert en["services"].keys() == fr["services"].keys()
     assert en["exceptions"].keys() == fr["exceptions"].keys()
-    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "1.1.0"
+    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "1.2.0"
     for language in (en, fr):
         assert language["config"]["step"]["user"]["description"]
         for service in language["services"].values():
@@ -1163,3 +1163,17 @@ def test_profile_lifecycle_and_purge(store):
             "second",
             "keep",
         }
+
+
+def test_time_only_entries(activity, store):
+    activity("add_feeding", request_id="feed")
+    activity("add_feeding", request_id="feed")
+    activity("add_sleep_start", request_id="nap")
+    store.close()
+    store.open()
+    dashboard = activity("dashboard")
+    assert dashboard["last_feed"]["kind"] == "feeding"
+    assert dashboard["last_24h"]["feed_count"] == 1
+    assert dashboard["last_24h"]["bottle_ml"] == dashboard["last_24h"]["sleep_seconds"] == 0
+    assert "sleep" not in dashboard["latest"]
+    assert activity("event_history", kind="sleep_start")["events"][0]["kind"] == "sleep_start"

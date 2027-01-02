@@ -130,11 +130,20 @@ const labels = {
   daily: "Par jour|By day",
   more: "Autres soins|More care",
   timeZone: "Heures du téléphone|Phone times",
+  feeding: "Boire|Feed",
+  sleep_start: "Début du dodo|Sleep start",
+  simple: "Mode simple|Simple mode",
+  advanced: "Mode avancé|Advanced mode",
+  nowFeed: "Noter un boire|Log a feed",
+  nowSleep: "Noter le début du dodo|Log sleep start",
+  instant: "Heure seulement|Time only",
   feedShort: "Boire|Feed",
 };
 const kinds = [
   "nursing",
   "bottle",
+  "feeding",
+  "sleep_start",
   "diaper",
   "sleep",
   "pump",
@@ -247,6 +256,7 @@ class FamilyTracker extends HTMLElement {
     };
   }
   setConfig(config) {
+    this.simple = config.mode === "simple";
     this.defaultLanguage = config.language;
     this.languageOverride = null;
     if (this.h) this.hass = this.h;
@@ -591,6 +601,20 @@ class FamilyTracker extends HTMLElement {
     const t = (k) => this.t(k),
       b = (...a) => this.button(...a),
       a = d.last_24h;
+    const toggle = b("mode", t(this.simple ? "advanced" : "simple"));
+    if (this.simple) {
+      const lastSleep = [l.sleep?.start_utc, l.sleep_start?.start_utc].filter(Boolean).sort().at(-1);
+      return `<div class="stack">
+        <div class="panel stack">
+          ${this.line(t("feed"), this.date(f?.start_utc))}
+          ${n ? b(n.last_side, t("stop") + " · " + t("nursing")) : b("feeding", t("nowFeed"), "mint big", "bottle")}
+        </div>
+        <div class="panel stack">
+          ${this.line(t("sleep_start"), this.date(lastSleep))}
+          ${s ? b("sleep", t("wake"), "blue big", "sleep") : b("sleep_start", t("nowSleep"), "blue big", "sleep")}
+        </div>
+        ${toggle}</div>`;
+    }
     const side = (k) =>
       b(
         k,
@@ -603,7 +627,7 @@ class FamilyTracker extends HTMLElement {
         n?.last_side === k ? "check" : "nursing",
       );
     return `<div class="stack columns"><div class="stack">
-   <div class="grid">${this.tile("feed", n ? this.timer(n) : this.date(f?.start_utc), f ? (f.kind === "bottle" ? f.volume_ml + " mL" : t("nursing")) : "", "bottle")}
+   ${toggle}<div class="grid">${this.tile("feed", n ? this.timer(n) : this.date(f?.start_utc), f ? (f.kind === "bottle" ? f.volume_ml + " mL" : t(f.kind)) : "", "bottle")}
     ${this.tile("lastSide", l.nursing ? t(l.nursing.last_side) : "–", n ? t("flow") : this.date(l.nursing?.start_utc), "nursing")}
     ${this.tile("change", this.date(l.diaper?.start_utc), l.diaper ? t(l.diaper.contents) : "", "diaper")}
     ${this.tile("sleep", s ? this.timer(s) : this.date(l.sleep?.end_utc), s ? t("flow") : l.sleep ? t("wake") : "", "sleep")}</div>
@@ -643,6 +667,9 @@ class FamilyTracker extends HTMLElement {
         return e.systolic + "/" + e.diastolic + " mmHg" + (e.pulse ? " · " + e.pulse + " bpm" : "");
       case "diaper":
         return t(e.contents);
+      case "feeding":
+      case "sleep_start":
+        return t("instant");
       case "bottle":
         return t(e.milk_type) + " · " + e.volume_ml + " mL";
       case "nursing":
@@ -710,7 +737,7 @@ class FamilyTracker extends HTMLElement {
     ];
     const daily = new Map();
     for (const e of r.points)
-      if (e.started_in_window && ["nursing", "bottle"].includes(e.kind)) {
+      if (e.started_in_window && ["nursing", "bottle", "feeding"].includes(e.kind)) {
         const key = new Date(e.at_utc).toLocaleDateString(this.langIndex ? "en-CA" : "fr-CA", {
           month: "short",
           day: "numeric",
@@ -751,6 +778,8 @@ class FamilyTracker extends HTMLElement {
     if (this.pending) return;
     if (
       [
+        "feeding",
+        "sleep_start",
         "urine",
         "stool",
         "both",
@@ -775,6 +804,11 @@ class FamilyTracker extends HTMLElement {
       return this.render();
     }
     if (key === "manage" && this.admin) return this.manageProfiles();
+    if (key === "mode") {
+      this.simple = !this.simple;
+      return this.render();
+    }
+    if (key === "feeding" || key === "sleep_start") return this.write("add_" + key, {});
     if (key === "pick") return this.choose(this.profiles[i].id);
     if (key === "tab") {
       this.tab = i;
@@ -996,7 +1030,7 @@ class FamilyTracker extends HTMLElement {
       );
     const dateField = (name, value, req, label) =>
       input(name, "datetime-local", value ? local(value) : "", req, label);
-    const point = ["bottle", "diaper", "blood_pressure"].includes(kind);
+    const point = ["feeding", "sleep_start", "bottle", "diaper", "blood_pressure"].includes(kind);
     if (mode === "backup" || mode === "export_csv") {
       fields.push(`<p>${t("privateFile")}</p>`);
       if (mode === "export_csv") {

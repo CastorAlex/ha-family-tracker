@@ -305,6 +305,14 @@ def exercise(browser, store, output):
     assert action(a, "create_profile").count() == 0
     tap(a, "tab:history")
     assert action(a, "export_csv").count() == action(a, "backup").count() == 0
+    tap(a, "tab:baby")
+    tap(a, "mode")
+    check_size(a)
+    tap(a, "feeding")
+    tap(a, "sleep_start")
+    assert a.evaluate("card.data.last_feed.kind") == "feeding"
+    assert a.evaluate("card.data.latest.sleep_start.end_utc")
+    tap(a, "mode")
     a.evaluate("window.allowed=false")
     tap(a, "refresh")
     expect(a.get_by_role("alert")).to_contain_text("Accès refusé")

@@ -23,7 +23,7 @@ Select **Simple mode** to log a feed or the start of sleep with one tap. Each ta
 
 In Simple mode, choose **Bottle** to record the milk type and volume in mL. For a diaper change, tap **Wet**, **Dirty** or **Both**. **Both** records a single diaper.
 
-Set `mode: simple` in the card configuration to start in this mode.
+Set `mode: simple` in the card configuration to start in this mode. Your last manual selection takes precedence for this Home Assistant account in this browser until you clear site data.
 
 ## Review or correct an entry
 

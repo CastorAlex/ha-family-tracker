@@ -23,7 +23,7 @@ views:
 
 Keep the same resource URL. After backup, update, restart and reload each dashboard. The database stays at schema 6. Older versions do not understand time-only entries. For rollback, restore the matching pre-upgrade copy in isolation and account for entries made since that backup.
 
-Advanced mode remains the default. Add `mode: simple` to the card to start with one-tap feeds and sleep starts. On the Baby tab, select **Open this profile by default** to remember the current profile in this browser for this account.
+Advanced mode remains the default. Add `mode: simple` to the card to start with one-tap feeds and sleep starts. The last mode selected in this browser overrides the configured default for that account. On the Baby tab, select **Open this profile by default** to remember the current profile in this browser for this account.
 
 ## Profile management
 

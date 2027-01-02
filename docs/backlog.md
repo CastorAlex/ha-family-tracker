@@ -17,5 +17,8 @@
 | 1.0.x | FT-13 | Rename, archive, reactivate and permanently delete a profile from the card. |
 | Development | FT-14 | Review repository and GitHub text in English. Verify the archive includes the English guides and both UI translations. |
 | 1.1.0 | FT-15 | Verify dev promotion, stable releases and installation by link with the bundled dashboard. |
+| 1.2.0 | FT-16 | Log feeds and sleep starts without measuring volume or duration. |
+| 1.2.0 | FT-17 | Remember a default profile per account and browser. |
+| 1.2.0 | FT-18 | Verify the combined release archive and promote dev through a release PR. |
 
 Use synthetic data only. Postpone deployment if access or restoration checks fail.

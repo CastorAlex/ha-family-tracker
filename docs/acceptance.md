@@ -1,4 +1,8 @@
-# FT-15 | Acceptance on Yellow and two phones
+# Family Tracker 1.2.0 | Acceptance on Yellow and two phones
+
+- [ ] Update from 1.1.0 with a verified synthetic backup. Restart and reload both clients.
+- [ ] Set `mode: simple` on A. Log a feed and a sleep start. On B, check History and verify one extra feed, unchanged volume and sleep duration, and no running timer. Correct the time and reload.
+- [ ] Set a default profile on A, switch profiles and reload. Check that B retains its own preference. Archive the default and verify A returns to the picker after refresh.
 
 **Do not use live data until every check passes.** Record versions, models, operating systems, time zone, date and results without user content. On failure, stop and follow the [rollback instructions](installation.md#private-backup-and-restore).
 

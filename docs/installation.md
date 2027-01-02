@@ -1,4 +1,4 @@
-# Family Tracker 1.1.0 | Install from a GitHub link
+# Family Tracker 1.2.0 | Install from a GitHub link
 
 Core 2026.10.4 is the minimum CI target. The built-in Marketplace requires 2026.11 or later. Use synthetic profiles until the [acceptance checklist](acceptance.md) passes. Never submit personal data, logs, exports or backups to GitHub.
 
@@ -18,6 +18,12 @@ views:
     cards:
       - type: custom:family-tracker-card
 ```
+
+## Updating from 1.1.0
+
+Keep the same resource URL. After backup, update, restart and reload each dashboard. The database stays at schema 6. Older versions do not understand time-only entries. For rollback, restore the matching pre-upgrade copy in isolation and account for entries made since that backup.
+
+Advanced mode remains the default. Add `mode: simple` to the card to start with one-tap feeds and sleep starts. On the Baby tab, select **Open this profile by default** to remember the current profile in this browser for this account.
 
 ## Profile management
 

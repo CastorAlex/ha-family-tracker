@@ -506,7 +506,7 @@ async def test_bundled_card_after_reload(hass, hass_client):
     for _ in range(2):
         response = await client.get("/family_tracker/family-tracker.js")
         assert response.status == 200
-        assert (await response.text()).startswith("// Family Tracker 1.2.1.")
+        assert (await response.text()).startswith("// Family Tracker 1.2.2.")
         assert "immutable" not in response.headers.get("Cache-Control", "")
         assert (await client.get("/family_tracker/manifest.json")).status == 404
         assert await hass.config_entries.async_reload(entry.entry_id)

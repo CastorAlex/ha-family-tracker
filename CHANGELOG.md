@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2
+
+- The Baby tab remembers Simple or Advanced mode for each Home Assistant account in the current browser. The configured default applies until you choose a mode.
+- Back up before updating. Restart Home Assistant and reload the dashboard on each device. The database schema is unchanged.
+
 ## 1.2.1
 
 - Simple mode now keeps the bottle form and all three diaper buttons available alongside one-tap feeds and sleep starts. The dashboard also shows the last diaper change time.

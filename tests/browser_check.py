@@ -218,6 +218,7 @@ def exercise(browser, store, output):
     expect(a.locator("section")).to_contain_text("111/75")
     tap(a, "contraction")
     tap(a, "tab:baby")
+    tap(a, "mode")
     tap(a, "defaultProfile")
     a.locator("#profile").select_option(other)
     ready(a)
@@ -226,12 +227,16 @@ def exercise(browser, store, output):
     a.evaluate(BOOT, ["fr", False])
     ready(a)
     assert a.evaluate("card.pid") == pid
+    expect(action(a, "feeding")).to_be_visible()
+    tap(a, "mode")
     tap(a, "defaultProfile")
     a.reload()
     a.add_script_tag(path=str(COMPONENT / "family-tracker.js"))
     a.evaluate(BOOT, ["fr", False])
     ready(a)
-    assert not a.evaluate("card.pid")
+    a.evaluate("card.setConfig({mode:'simple'})")
+    assert not a.evaluate("card.pid || card.simple")
+    a.evaluate("card.setConfig({})")
     tap(a, "pick:0")
     tap(a, "tab:health")
     expect(a.locator("time")).to_be_visible()
@@ -293,7 +298,8 @@ def exercise(browser, store, output):
     tap(a, "defaultProfile")
     manage("archive_profile")
     submit_profile()
-    assert not a.evaluate("card.pid || localStorage.length")
+    assert not a.evaluate("card.pid")
+    assert a.evaluate("({...localStorage})") == {"family_tracker.mode.test": "advanced"}
     action(b, "manage").click()
     b.locator("dialog summary").click()
     action(b, "delete_profile:0").click()
@@ -341,7 +347,11 @@ def exercise(browser, store, output):
     a.evaluate("window.allowed=false")
     tap(a, "refresh")
     expect(a.get_by_role("alert")).to_contain_text("Accès refusé")
-    assert not a.evaluate("localStorage.length||sessionStorage.length||card.pid")
+    assert not a.evaluate("sessionStorage.length || card.pid")
+    assert a.evaluate("({...localStorage})") == {
+        "family_tracker.mode.test": "advanced",
+        "family_tracker.mode.guest": "advanced",
+    }
     assert not errors, errors
 
 

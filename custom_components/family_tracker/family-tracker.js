@@ -258,8 +258,11 @@ class FamilyTracker extends HTMLElement {
       }
     };
   }
+  get simple() {
+    return this.selectedSimple ?? this.defaultSimple;
+  }
   setConfig(config) {
-    this.simple = config.mode === "simple";
+    this.defaultSimple = config.mode === "simple";
     this.defaultLanguage = config.language;
     this.languageOverride = null;
     if (this.h) this.hass = this.h;
@@ -309,9 +312,13 @@ class FamilyTracker extends HTMLElement {
     );
     if (changed) {
       this.reset();
+      this.selectedSimple = undefined;
+      this.modeKey = h.user?.id ? "family_tracker.mode." + h.user.id : "";
       this.defaultId = "";
       this.preferenceKey = h.user?.id ? "family_tracker.default." + h.user.id : "";
       try {
+        const mode = this.modeKey && localStorage.getItem(this.modeKey);
+        if (mode === "simple" || mode === "advanced") this.selectedSimple = mode === "simple";
         if (this.preferenceKey) this.defaultId = localStorage.getItem(this.preferenceKey) || "";
       } catch {
         // Storage may be disabled in a private browser.
@@ -848,7 +855,12 @@ class FamilyTracker extends HTMLElement {
     }
     if (key === "manage" && this.admin) return this.manageProfiles();
     if (key === "mode") {
-      this.simple = !this.simple;
+      this.selectedSimple = !this.simple;
+      try {
+        if (this.modeKey) localStorage.setItem(this.modeKey, this.simple ? "simple" : "advanced");
+      } catch {
+        // Keep the selection in memory when browser storage is unavailable.
+      }
       return this.render();
     }
     if (key === "feeding" || key === "sleep_start") return this.write("add_" + key, {});

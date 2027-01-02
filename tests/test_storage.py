@@ -1163,3 +1163,17 @@ def test_profile_lifecycle_and_purge(store):
             "second",
             "keep",
         }
+
+
+def test_time_only_entries(activity, store):
+    activity("add_feeding", request_id="feed")
+    activity("add_feeding", request_id="feed")
+    activity("add_sleep_start", request_id="nap")
+    store.close()
+    store.open()
+    dashboard = activity("dashboard")
+    assert dashboard["last_feed"]["kind"] == "feeding"
+    assert dashboard["last_24h"]["feed_count"] == 1
+    assert dashboard["last_24h"]["bottle_ml"] == dashboard["last_24h"]["sleep_seconds"] == 0
+    assert "sleep" not in dashboard["latest"]
+    assert activity("event_history", kind="sleep_start")["events"][0]["kind"] == "sleep_start"

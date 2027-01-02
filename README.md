@@ -47,3 +47,9 @@ Start each ticket from dev and open its PR against dev. Only a PR from this repo
 Require promotion, test, browser and package checks on both protected branches. On main, after the tests and checksum pass, CI verifies the merged PR and publishes a GitHub release tagged vX.Y.Z at the tested commit. The attached archive is for recovery. Marketplace installs the component from the tagged source tree. Do not submit this repository to the default catalog. Anyone can find a public repository on GitHub.
 
 The historical action descriptions in docs/legacy-services.yaml are reference material for pre-1.0 versions only.
+
+## Simple mode
+
+On the Baby tab, select **Simple mode** to log a feed or the start of sleep with one tap. Each tap saves the current time. A feed counts once without adding any milk volume. A sleep start has no duration and needs no wake-up entry. Use History to correct the time or add an earlier entry. Finish any running nursing or sleep timer first.
+
+Set `mode: simple` in the card configuration to start in this mode. The default is advanced. Switch back with **Advanced mode** for timers and detailed entries.

@@ -19,6 +19,8 @@ ACTIVITIES = (
     "update_event",
     "delete_event",
     "add_session",
+    "add_feeding",
+    "add_sleep_start",
     "add_diaper",
     "start_sleep",
     "stop_sleep",

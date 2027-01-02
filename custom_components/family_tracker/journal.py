@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from . import care
 from .schema import StorageError
 
-POINTS = {"bottle", "diaper", "blood_pressure"}
+POINTS = set(care.POINT.values()) | {"blood_pressure"}
 KINDS = care.KINDS | {"movements", "contraction", "blood_pressure"}
 
 

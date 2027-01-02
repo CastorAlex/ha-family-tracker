@@ -79,6 +79,8 @@ def _schemas():
         },
         "update_event": {**edit, probatio.Required("changes"): dict},
         "delete_event": {**edit, probatio.Required("confirm"): bool},
+        "add_feeding": {**write, **timestamp},
+        "add_sleep_start": {**write, **timestamp},
         "add_diaper": {**write, **timestamp, probatio.Required("contents"): str},
         "start_sleep": interval,
         "stop_sleep": revise,

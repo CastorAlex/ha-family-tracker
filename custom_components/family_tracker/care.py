@@ -7,7 +7,12 @@ from zoneinfo import ZoneInfo
 from .schema import StorageError
 
 START = {"start_sleep": "sleep", "start_nursing": "nursing", "start_pump": "pump"}
-POINT = {"add_diaper": "diaper", "add_bottle": "bottle"}
+POINT = {
+    "add_feeding": "feeding",
+    "add_sleep_start": "sleep_start",
+    "add_diaper": "diaper",
+    "add_bottle": "bottle",
+}
 CHANGE = {
     "stop_sleep": "sleep",
     "stop_nursing": "nursing",
@@ -179,7 +184,7 @@ def totals(db, pid, lo, hi, now):
                 result["diaper_count"] += 1
                 result["urine_count"] += int(row["detail"] in ("urine", "both"))
                 result["stool_count"] += int(row["detail"] in ("stool", "both"))
-            if kind in ("nursing", "bottle"):
+            if kind in ("nursing", "bottle", "feeding"):
                 result["feed_count"] += 1
             if kind == "bottle":
                 result["bottle_ml"] += row["volume_ml"]
@@ -237,7 +242,7 @@ def read(db, action, pid, data, now, zone):
         ).fetchone()
         if row:
             latest[kind] = describe(db, row, now)
-    feeds = [latest[k] for k in ("bottle", "nursing") if k in latest]
+    feeds = [latest[k] for k in ("nursing", "bottle", "feeding") if k in latest]
     return dict(
         day=day.isoformat(),
         zone=zone,

@@ -1,4 +1,4 @@
-# Family Tracker 1.2.0
+# Family Tracker 1.2.1
 
 Family Tracker is a local household journal for Home Assistant. Its mobile dashboard tracks feeding, pumping, diapers, sleep, contractions, movements and blood pressure. You can correct records and review totals. The integration provides no medical advice.
 

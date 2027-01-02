@@ -1,4 +1,4 @@
-# Family Tracker 1.2.0 | Acceptance on Yellow and two phones
+# Family Tracker 1.2.1 | Acceptance on Yellow and two phones
 
 - [ ] Update from 1.1.0 with a verified synthetic backup. Restart and reload both clients.
 - [ ] Set `mode: simple` on A. Log a feed and a sleep start. On B, check History and verify one extra feed, unchanged volume and sleep duration, and no running timer. Correct the time and reload.

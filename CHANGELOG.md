@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+
+- Simple mode now keeps the bottle form and all three diaper buttons available alongside one-tap feeds and sleep starts. The dashboard also shows the last diaper change time.
+- The revised user guide covers setup and daily use. Developer instructions are now in docs/Development.md.
+- Back up before updating. Restart Home Assistant and reload the dashboard on each device. The resource URL and database schema are unchanged.
+
 ## 1.2.0
 
 - Log a feed or a sleep start with one tap in Simple mode. A feed counts without adding milk volume. A sleep start records the time without running a timer or adding sleep duration. Advanced mode remains the default. Set `mode: simple` on the card to open in Simple mode.

@@ -56,6 +56,8 @@ The historical action descriptions in docs/legacy-services.yaml are reference ma
 
 ## Simple mode
 
+Choose **Bottle** to record the milk type and volume in mL. For a diaper change, tap **Wet**, **Dirty** or **Both**. **Both** records a single diaper.
+
 On the Baby tab, select **Simple mode** to log a feed or the start of sleep with one tap. Each tap saves the current time. A feed counts once without adding any milk volume. A sleep start has no duration and needs no wake-up entry. Use History to correct the time or add an earlier entry. Finish any running nursing or sleep timer first.
 
 Set `mode: simple` in the card configuration to start in this mode. The default is advanced. Switch back with **Advanced mode** for timers and detailed entries.

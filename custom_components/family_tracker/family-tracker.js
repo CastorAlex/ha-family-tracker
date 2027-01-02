@@ -1,4 +1,4 @@
-// Family Tracker 1.1.0. Lovelace resource, no storage or external imports.
+// Family Tracker 1.1.0. Lovelace resource, optional local profile preference, no external imports.
 const labels = {
   manage: "Gérer les profils|Manage profiles",
   activeProfiles: "Profils actifs|Active profiles",
@@ -34,6 +34,9 @@ const labels = {
   history: "Historique|History",
   stats: "Statistiques|Statistics",
   profile: "Profil|Profile",
+  pin: "Ouvrir ce profil par défaut|Open this profile by default",
+  unpin: "Retirer le profil par défaut|Clear default profile",
+  preferenceError: "Impossible de modifier le choix sur cet appareil.|Could not change the preference on this device.",
   select: "Choisir un profil|Choose a profile",
   create_profile: "Créer un profil|Create profile",
   label: "Nom du profil|Profile name",
@@ -294,7 +297,17 @@ class FamilyTracker extends HTMLElement {
       "dark",
       h.themes?.darkMode ?? matchMedia("(prefers-color-scheme:dark)").matches,
     );
-    if (changed) this.reset();
+    if (changed) {
+      this.reset();
+      this.defaultId = "";
+      this.preferenceKey = h.user?.id ? "family_tracker.default." + h.user.id : "";
+      try {
+        if (this.preferenceKey) this.defaultId = localStorage.getItem(this.preferenceKey) || "";
+      } catch {
+        // Storage may be disabled in a private browser.
+      }
+      this.restoreDefault = !!this.defaultId;
+    }
     if (update) {
       if (!connected && this.modal.open)
         this.modal.querySelector('[role="alert"]').textContent = this.t("offline");
@@ -358,6 +371,17 @@ class FamilyTracker extends HTMLElement {
       clearTimeout(timer);
     }
   }
+  saveDefault(id) {
+    try {
+      if (id) localStorage.setItem(this.preferenceKey, id);
+      else if (localStorage.getItem(this.preferenceKey) === this.defaultId)
+        localStorage.removeItem(this.preferenceKey);
+      this.defaultId = id;
+      this.notice = "";
+    } catch {
+      this.notice = "preferenceError";
+    }
+  }
   choose(id) {
     if (this.busy || this.pending) return;
     const profiles = this.profiles;
@@ -370,6 +394,8 @@ class FamilyTracker extends HTMLElement {
   updateProfiles(result) {
     this.profiles = result.profiles.filter((p) => !p.archived_at);
     this.archive = this.admin ? result.profiles.filter((p) => p.archived_at) : [];
+    if (this.defaultId && !this.profiles.some((p) => p.id === this.defaultId))
+      this.saveDefault("");
     if (this.pid && !this.profiles.some((p) => p.id === this.pid)) {
       this.choose("");
       return false;
@@ -409,6 +435,10 @@ class FamilyTracker extends HTMLElement {
       if (seq !== this.epoch) return;
       if (!profile_id) {
         this.updateProfiles(result);
+        if (this.restoreDefault) {
+          this.restoreDefault = false;
+          if (this.defaultId) return this.choose(this.defaultId);
+        }
       } else if (this.tab === "history") this.page = result;
       else if (this.tab === "stats") this.report = result;
       else {
@@ -565,7 +595,9 @@ class FamilyTracker extends HTMLElement {
    ${this.admin ? b("manage", "", "", "manage", blocked || !this.online) : ""}${b("refresh", "", "", "refresh", this.busy || !this.online)}</header>
    ${this.pid ? `<nav>${tabs.map((k) => `<button data-action="tab:${k}" aria-pressed="${k === this.tab}" ${blocked ? "disabled" : ""}>${icon(k)}${k === "health" ? (this.langIndex ? "Health" : "Santé") : k === "stats" ? "Stats" : t(k)}</button>`).join("")}</nav>` : ""}
    <div class="status ${error ? "error" : ""}" role="${error ? "alert" : "status"}">${status ? t(status) : ""}${this.pending && !this.busy && this.online ? b("retry", t("retry"), "primary") : ""}</div>
-   <section ${blocked || !this.online ? "inert" : ""}>${content}${this.admin && (this.tab === "history" || !this.pid) ? `<div class="stack panel">${b("backup", t("backup"))}${this.pid || this.archive.length ? b("export_csv", t("export_csv")) : ""}</div>` : ""}</section>`;
+   <section ${blocked || !this.online ? "inert" : ""}>${content}
+   ${this.pid && this.preferenceKey && this.tab === "baby" ? `<div class="stack panel">${b("defaultProfile", t(this.defaultId === this.pid ? "unpin" : "pin"))}</div>` : ""}
+   ${this.admin && (this.tab === "history" || !this.pid) ? `<div class="stack panel">${b("backup", t("backup"))}${this.pid || this.archive.length ? b("export_csv", t("export_csv")) : ""}</div>` : ""}</section>`;
     if (focus?.dataset.action)
       this.main
         .querySelector(`[data-action="${focus.dataset.action}"]`)
@@ -772,6 +804,10 @@ class FamilyTracker extends HTMLElement {
     if (key === "language") {
       this.languageOverride = this.langIndex ? "fr" : "en";
       this.applyLanguage(this.languageOverride);
+      return this.render();
+    }
+    if (key === "defaultProfile" && this.pid && this.preferenceKey) {
+      this.saveDefault(this.defaultId === this.pid ? "" : this.pid);
       return this.render();
     }
     if (key === "manage" && this.admin) return this.manageProfiles();

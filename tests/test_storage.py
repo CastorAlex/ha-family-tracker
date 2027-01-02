@@ -161,7 +161,7 @@ def test_translation_keys_and_versions():
     assert en == json.loads((PACKAGE / "strings.json").read_text(encoding="utf-8"))
     assert en["services"].keys() == fr["services"].keys()
     assert en["exceptions"].keys() == fr["exceptions"].keys()
-    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "1.2.0"
+    assert json.loads((PACKAGE / "manifest.json").read_text())["version"] == "1.2.1"
     for language in (en, fr):
         assert language["config"]["step"]["user"]["description"]
         for service in language["services"].values():

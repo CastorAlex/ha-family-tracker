@@ -1,4 +1,4 @@
-# Family Tracker 1.2.0 | Install from a GitHub link
+# Family Tracker 1.2.1 | Install from a GitHub link
 
 Core 2026.10.4 is the minimum CI target. The built-in Marketplace requires 2026.11 or later. Use synthetic profiles until the [acceptance checklist](acceptance.md) passes. Never submit personal data, logs, exports or backups to GitHub.
 

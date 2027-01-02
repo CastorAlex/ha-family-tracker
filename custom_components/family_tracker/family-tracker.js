@@ -1,4 +1,4 @@
-// Family Tracker 1.2.0. Lovelace resource, optional local profile preference, no external imports.
+// Family Tracker 1.2.1. Lovelace resource, optional local profile preference, no external imports.
 const labels = {
   manage: "Gérer les profils|Manage profiles",
   activeProfiles: "Profils actifs|Active profiles",

@@ -4,17 +4,36 @@ Family Tracker is a local household journal for Home Assistant. Its mobile dashb
 
 **Use synthetic data until the [Yellow and two-phone checklist](docs/acceptance.md) passes.** Authorized household members share access to all profiles. Review the [access and storage audit](docs/audit-1.0.md) before enabling access.
 
-## Getting started
+## Set up the dashboard
 
-Use **Marketplace > Add from link** with `https://github.com/CastorAlex/ha-family-tracker`. This integration is distributed outside the default catalog. Follow the [installation, backup and rollback guide](docs/installation.md). Replace the old dashboard resource once with `/family_tracker/family-tracker.js`. Version 1.0 uses authenticated POST requests. The service examples in the 0.1 to 0.7 guides only work with their original versions.
+If you are upgrading, [back up and test restoration](docs/installation.md#private-backup-and-restore) before installing the update.
 
-Administrators can open **Manage profiles** from the gear beside the profile selector. Archiving hides a profile across devices and keeps its history. Only archived profiles can be permanently deleted. Read the [backup precautions](docs/installation.md#profile-management) first.
+1. On Home Assistant 2026.11 or later, open **Marketplace > Add from link** as an administrator. Enter `https://github.com/CastorAlex/ha-family-tracker` and download the stable release. On 2026.10, follow the [HACS instructions](docs/installation.md).
+2. Restart Home Assistant. For a new installation, add **Family Tracker** under **Settings > Devices & services**.
+3. Register `/family_tracker/family-tracker.js` once as a JavaScript module under dashboard resources. Reload the browser and use the [Family dashboard configuration](docs/installation.md) on a new, blank dashboard.
+4. Use the gear beside the profile selector to open **Manage profiles** and create a test profile. Select it to start recording.
+
+Access starts with administrators only. To share the dashboard, review [account permissions](docs/installation.md#access). Each authorized member can view, edit and delete entries across all profiles.
+
+## Record a feed, diaper change or sleep
+
+On the **Baby** tab, use **Advanced mode** (the default) for timers and detailed entries.
+
+Select **Simple mode** to log a feed or the start of sleep with one tap. Each tap saves the current time. A feed counts once without adding any milk volume. A sleep start has no duration and needs no wake-up entry. Finish any running nursing or sleep timer first.
+
+In Simple mode, choose **Bottle** to record the milk type and volume in mL. For a diaper change, tap **Wet**, **Dirty** or **Both**. **Both** records a single diaper.
+
+Set `mode: simple` in the card configuration to start in this mode.
+
+## Review or correct an entry
+
+Open **History** for the selected profile. Filter by period and activity, then select an entry to correct it. You can also add a missed entry with its original time. If a connection drops, check History before recording the same event again.
 
 ## Default profile
 
 Select a profile and choose **Open this profile by default** at the bottom of the Baby tab. This applies to your Home Assistant account in this browser. Switching profiles does not replace the default unless you press the button again on another profile. On the saved profile, choose **Clear default profile** to return to the picker on startup.
 
-Only an active profile returned by the authenticated API can open automatically. If the saved profile is archived or deleted, choose another one. Clearing site data also clears the preference.
+If the saved profile is archived or deleted, choose another one. Clearing site data also clears the preference.
 
 ## Dashboard language
 
@@ -25,39 +44,10 @@ type: custom:family-tracker-card
 language: en
 ```
 
-## Development
+## Manage profiles and data
 
-Read the [development guidelines](AGENTS.md), [specification](docs/specifications.md), [backlog](docs/backlog.md) and [changelog](CHANGELOG.md). Write documentation, code comments and GitHub discussions in English. The interface supports French and English.
+Administrators can archive a profile to hide it on all devices and keep its history. To restore it, open **Manage profiles > Archived profiles**. Only archived profiles can be permanently deleted. Read the [deletion precautions](docs/installation.md#profile-management) first.
 
-To reproduce CI on Ubuntu 24.04 with Python 3.14.2, start in a fresh virtual environment.
+Use [database backups](docs/installation.md#private-backup-and-restore) for recovery. A [CSV export](docs/installation.md#csv) lets you review entries in a spreadsheet but cannot restore the journal.
 
-```sh
-python -m pip install -r requirements-test.txt
-python -m pip check
-python -m ruff check .
-python -m ruff format --check .
-python -m pytest -q
-python build_release.py
-```
-
-Run the browser checks in a separate environment.
-
-```sh
-python -m pip install playwright==1.56.0
-python -m playwright install --with-deps chromium
-python tests/browser_check.py
-```
-
-Start each ticket from dev and open its PR against dev. Only a PR from this repository’s dev branch may target main. Use a merge commit and retain dev. For release preparation, update the manifest, card header, version tests, guides and changelog on dev through a ticket PR. A stable version increase is required.
-
-Require promotion, test, browser and package checks on both protected branches. On main, after the tests and checksum pass, CI verifies the merged PR and publishes a GitHub release tagged vX.Y.Z at the tested commit. The attached archive is for recovery. Marketplace installs the component from the tagged source tree. Do not submit this repository to the default catalog. Anyone can find a public repository on GitHub.
-
-The historical action descriptions in docs/legacy-services.yaml are reference material for pre-1.0 versions only.
-
-## Simple mode
-
-Choose **Bottle** to record the milk type and volume in mL. For a diaper change, tap **Wet**, **Dirty** or **Both**. **Both** records a single diaper.
-
-On the Baby tab, select **Simple mode** to log a feed or the start of sleep with one tap. Each tap saves the current time. A feed counts once without adding any milk volume. A sleep start has no duration and needs no wake-up entry. Use History to correct the time or add an earlier entry. Finish any running nursing or sleep timer first.
-
-Set `mode: simple` in the card configuration to start in this mode. The default is advanced. Switch back with **Advanced mode** for timers and detailed entries.
+[Release notes](CHANGELOG.md) · [Development guide](docs/Development.md)

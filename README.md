@@ -15,11 +15,13 @@ If you are upgrading, [back up and test restoration](docs/installation.md#privat
 
 Access starts with administrators only. To share the dashboard, review [account permissions](docs/installation.md#access). Each authorized member can view, edit and delete entries across all profiles.
 
-## Record a feed or sleep
+## Record a feed, diaper change or sleep
 
 On the **Baby** tab, use **Advanced mode** (the default) for timers and detailed entries.
 
 Select **Simple mode** to log a feed or the start of sleep with one tap. Each tap saves the current time. A feed counts once without adding any milk volume. A sleep start has no duration and needs no wake-up entry. Finish any running nursing or sleep timer first.
+
+In Simple mode, choose **Bottle** to record the milk type and volume in mL. For a diaper change, tap **Wet**, **Dirty** or **Both**. **Both** records a single diaper.
 
 Set `mode: simple` in the card configuration to start in this mode.
 

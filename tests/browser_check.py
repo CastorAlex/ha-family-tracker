@@ -163,8 +163,19 @@ def exercise(browser, store, output):
     b.locator("#profile").select_option(other)
     ready(b)
     assert b.evaluate("card.pid===card.profiles[1].id && !card.data.last_feed")
+    tap(b, "mode")
+    expect(action(b, "feeding")).to_be_visible()
+    expect(action(b, "sleep_start")).to_be_visible()
+    check_size(b)
+    for contents in ("urine", "stool", "both"):
+        tap(b, contents)
+        assert b.evaluate("card.data.latest.diaper.contents") == contents
+    assert b.evaluate("card.data.last_24h.diaper_count") == 3
+    tap(b, "mode")
     assert a.evaluate("card.pid===card.profiles[0].id")
     expect(action(a, "both")).to_have_text("Urine et selles")
+    tap(a, "mode")
+    check_size(a)
     action(a, "bottle").click()
     expect(a.locator('[name="milk_type"] option')).to_have_text(
         [
@@ -177,6 +188,8 @@ def exercise(browser, store, output):
     a.locator('[name="volume_ml"]').fill("90")
     a.locator("dialog button[type=submit]").click()
     ready(a)
+    assert a.evaluate("card.simple && card.data.last_feed.volume_ml === 90")
+    tap(a, "mode")
     tap(a, "tab:history")
     action(a, "edit:0").click()
     a.locator('[name="volume_ml"]').fill("95")

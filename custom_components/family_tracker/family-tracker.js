@@ -634,12 +634,19 @@ class FamilyTracker extends HTMLElement {
       b = (...a) => this.button(...a),
       a = d.last_24h;
     const toggle = b("mode", t(this.simple ? "advanced" : "simple"));
+    const bottle = b("bottle", t("bottle"), "mint", "bottle");
+    const diapers = ["urine", "stool", "both"].map((k) => b(k, t(k), "sand", "diaper")).join("");
     if (this.simple) {
       const lastSleep = [l.sleep?.start_utc, l.sleep_start?.start_utc].filter(Boolean).sort().at(-1);
       return `<div class="stack">
         <div class="panel stack">
           ${this.line(t("feed"), this.date(f?.start_utc))}
           ${n ? b(n.last_side, t("stop") + " · " + t("nursing")) : b("feeding", t("nowFeed"), "mint big", "bottle")}
+          ${bottle}
+        </div>
+        <div class="panel stack">
+          ${this.line(t("change"), this.date(l.diaper?.start_utc))}
+          <div class="quick">${diapers}</div>
         </div>
         <div class="panel stack">
           ${this.line(t("sleep_start"), this.date(lastSleep))}
@@ -663,8 +670,8 @@ class FamilyTracker extends HTMLElement {
     ${this.tile("lastSide", l.nursing ? t(l.nursing.last_side) : "–", n ? t("flow") : this.date(l.nursing?.start_utc), "nursing")}
     ${this.tile("change", this.date(l.diaper?.start_utc), l.diaper ? t(l.diaper.contents) : "", "diaper")}
     ${this.tile("sleep", s ? this.timer(s) : this.date(l.sleep?.end_utc), s ? t("flow") : l.sleep ? t("wake") : "", "sleep")}</div>
-   <div class="quick">${side("left")}${side("right")}${b("bottle", t("bottle"), "mint", "bottle")}
-    ${["urine", "stool", "both"].map((k) => b(k, t(k), "sand", "diaper")).join("")}
+   <div class="quick">${side("left")}${side("right")}${bottle}
+    ${diapers}
    </div>
    ${b("sleep", t(s ? "wake" : "nap"), "blue big", "sleep")}
   </div><div class="stack">

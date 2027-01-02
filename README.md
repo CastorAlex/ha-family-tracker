@@ -10,6 +10,12 @@ Use **Marketplace > Add from link** with `https://github.com/CastorAlex/ha-famil
 
 Administrators can open **Manage profiles** from the gear beside the profile selector. Archiving hides a profile across devices and keeps its history. Only archived profiles can be permanently deleted. Read the [backup precautions](docs/installation.md#profile-management) first.
 
+## Default profile
+
+Select a profile and choose **Open this profile by default** at the bottom of the Baby tab. This applies to your Home Assistant account in this browser. Switching profiles does not replace the default unless you press the button again on another profile. On the saved profile, choose **Clear default profile** to return to the picker on startup.
+
+Only an active profile returned by the authenticated API can open automatically. If the saved profile is archived or deleted, choose another one. Clearing site data also clears the preference.
+
 ## Dashboard language
 
 The card follows Home Assistant's language, including Canadian French. The FR or EN button overrides that choice until reload. To set a default, use this configuration with `en` for English or `fr` for French.

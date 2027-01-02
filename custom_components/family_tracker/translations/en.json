@@ -665,6 +665,42 @@
           "description": "Type the exact archived profile name."
         }
       }
+    },
+    "add_feeding": {
+      "name": "Log a feed",
+      "description": "Record the time of a feed without a volume.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
+    },
+    "add_sleep_start": {
+      "name": "Log sleep start",
+      "description": "Record when sleep started without starting a timer.",
+      "fields": {
+        "profile_id": {
+          "name": "Profile ID",
+          "description": "Identifier returned by create or list profiles."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Use a new key per command. Reuse only for an identical retry."
+        },
+        "at": {
+          "name": "Time",
+          "description": "ISO 8601 with UTC offset. Leave blank for now."
+        }
+      }
     }
   },
   "exceptions": {

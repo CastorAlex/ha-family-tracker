@@ -665,6 +665,42 @@
           "description": "Saisir le nom exact du profil archivé."
         }
       }
+    },
+    "add_feeding": {
+      "name": "Noter un boire",
+      "description": "Noter l’heure du boire sans préciser la quantité.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
+    },
+    "add_sleep_start": {
+      "name": "Noter le début du dodo",
+      "description": "Noter l’heure du début du dodo sans démarrer de minuterie.",
+      "fields": {
+        "profile_id": {
+          "name": "Identifiant du profil",
+          "description": "Identifiant retourné par la création ou la liste des profils."
+        },
+        "request_id": {
+          "name": "Identifiant de requête",
+          "description": "Choisir une clé par commande. La réutiliser seulement pour une reprise identique."
+        },
+        "at": {
+          "name": "Heure",
+          "description": "ISO 8601 avec décalage UTC. Omettre pour utiliser l’heure actuelle."
+        }
+      }
     }
   },
   "exceptions": {
